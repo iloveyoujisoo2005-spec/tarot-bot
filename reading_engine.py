@@ -23,6 +23,7 @@ DECK_PATH = "deck.json"
 CARDS_DIR = "cards"
 DISCORD_TOKEN = os.getenv("DISCORD_TOKEN", "").strip()
 GEMINI_API_KEY = os.getenv("GEMINI_API_KEY", "").strip()
+GEMINI_MODEL = os.getenv("GEMINI_MODEL", "gemini-3.5-flash-lite").strip() or "gemini-3.5-flash-lite"
 PORT = int(os.getenv("PORT", "10000"))
 
 TOPICS = {
@@ -128,18 +129,18 @@ if genai is None:
 elif not GEMINI_API_KEY:
     print("WARN: Thiếu GEMINI_API_KEY.", flush=True)
 else:
-    print("INFO: Đã khởi tạo gemini_client.", flush=True)
+    print(f"INFO: Đã khởi tạo gemini_client (model={GEMINI_MODEL}).", flush=True)
 
 reading_engine = ReadingEngine(
     gemini_client=gemini_client,
-    model="gemini-3.5-flash-lite",
+    model=GEMINI_MODEL,
     timeout_seconds=20.0,
     max_concurrency=4,
     cache_ttl_seconds=300.0,
 )
 
 
-def start_health_server() -> None:
+def start_health_server() -> ThreadingHTTPServer:
     class HealthHandler(BaseHTTPRequestHandler):
         def do_GET(self) -> None:
             self.send_response(200)
@@ -147,16 +148,30 @@ def start_health_server() -> None:
             self.end_headers()
             self.wfile.write(b"OK")
 
+        def do_HEAD(self) -> None:
+            self.send_response(200)
+            self.send_header("Content-Type", "text/plain; charset=utf-8")
+            self.end_headers()
+
         def log_message(self, format: str, *args: Any) -> None:
             return
 
-    def _serve() -> None:
+    ThreadingHTTPServer.allow_reuse_address = True
+    try:
         server = ThreadingHTTPServer(("0.0.0.0", PORT), HealthHandler)
-        print(f"Health server đang lắng nghe cổng {PORT}.", flush=True)
-        server.serve_forever()
+    except OSError as exc:
+        raise RuntimeError(f"Không thể bind cổng {PORT}: {exc}") from exc
+
+    def _serve() -> None:
+        print(f"Health server đang lắng nghe 0.0.0.0:{PORT}.", flush=True)
+        try:
+            server.serve_forever()
+        finally:
+            server.server_close()
 
     thread = threading.Thread(target=_serve, daemon=True)
     thread.start()
+    return server
 
 
 class QuestionModal(discord.ui.Modal, title="Đặt câu hỏi cho lượt Tarot"):
