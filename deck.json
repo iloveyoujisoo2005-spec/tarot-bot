@@ -1,392 +1,134 @@
 [
   {
     "name": "The Fool",
-    "upright": "Vibe kiểu nhảy đại xuống hồ bơi mà chưa kịp check nước — liều có duyên, mở sang trang mới cực cuốn.",
-    "reversed": "Đang hăng quá đà hoặc chần chừ đứng ngoài cửa nhìn, thiếu một bước chuẩn bị cho tử tế."
+    "vi": "Kẻ Khờ",
+    "upright": "Khởi đầu mới, liều lĩnh đúng lúc, mở trang chưa từng đi qua.",
+    "reversed": "Đang hăng quá đà hoặc chần chừ đứng ngoài không dám bước."
   },
   {
     "name": "The Magician",
-    "upright": "Đồ nghề đủ hết rồi, thiếu mỗi cú bấm nút tự tin thôi — tự tay xoay cục diện được luôn.",
-    "reversed": "Ý tưởng thì nhiều mà mở chục tab chưa xong, dễ phí sức vào mấy chuyện phân tâm."
+    "vi": "Nhà Ảo Thuật",
+    "upright": "Đồ nghề đủ hết rồi, chủ động bắt tay vào việc sẽ ra kết quả.",
+    "reversed": "Ý tưởng nhiều nhưng phân tán, làm nửa chừng rồi bỏ ngỏ."
   },
   {
     "name": "The High Priestess",
-    "upright": "Im lặng một nhịp đi, linh cảm của bạn đang bắt sóng chuẩn hơn đám đông nói nhiều.",
-    "reversed": "Đang tự bịt tai với trực giác của mình, hoặc có chuyện chưa được lật hết bài."
+    "vi": "Nữ Tư Tế",
+    "upright": "Im lặng một nhịp, nghe trực giác và giữ kín quân bài của mình.",
+    "reversed": "Tự bịt tai với linh cảm hoặc đoán mò quá mức."
   },
   {
     "name": "The Empress",
-    "upright": "Năng lượng ấm, mượt và đủ đầy — làm gì cũng dễ hút lộc với sự nâng đỡ.",
-    "reversed": "Lo cho người khác riết quên thở, pin tụt chạm đáy nên dễ cáu hoặc bám víu cảm xúc."
+    "vi": "Hoàng Hậu",
+    "upright": "Nuôi dưỡng, sung túc, sáng tạo mượt mà và đủ đầy năng lượng.",
+    "reversed": "Lo cho người khác riết quên thở, dễ kiệt sức hoặc chiều chuộng quá đà."
   },
   {
     "name": "The Emperor",
-    "upright": "Thế trận vững vàng, vào form lãnh đạo — cứ giữ nhịp và luật chơi rõ ràng là thắng thế.",
-    "reversed": "Hơi cứng đầu và thích kiểm soát quá mức, bớt gồng lại một xíu sẽ dễ thở hơn."
+    "vi": "Hoàng Đế",
+    "upright": "Thế trận vững vàng, kỷ luật rõ ràng, vào form lãnh đạo.",
+    "reversed": "Cứng nhắc, thích kiểm soát hoặc thiếu linh hoạt."
   },
   {
     "name": "The Hierophant",
-    "upright": "Đi theo đường mòn uy tín hoặc nghe lời người có kinh nghiệm lúc này lại đỡ tốn máu.",
-    "reversed": "Muốn phá luật, đi lối riêng cho khác bọt — hợp nếu có bản lĩnh gánh hậu quả."
+    "vi": "Giáo Hoàng",
+    "upright": "Đi theo chuẩn mực, học từ người có kinh nghiệm hoặc khuôn mẫu uy tín.",
+    "reversed": "Rập khuôn máy móc hoặc cố tình đi ngược lối mòn cho khác."
   },
   {
     "name": "The Lovers",
-    "upright": "Đúng người, đúng nhịp hoặc đúng kèo hợp rơ — chọn bằng trái tim thì ít hối hận.",
-    "reversed": "Lệch pha nhau một nhịp, đứng giữa ngã ba đường mà lòng chưa chịu chốt."
+    "vi": "Những Người Yêu Nhau",
+    "upright": "Đồng điệu, gắn kết, chọn điều thật sự hợp với trái tim mình.",
+    "reversed": "Lưỡng lự, lệch nhịp hoặc né tránh một lựa chọn quan trọng."
   },
   {
     "name": "The Chariot",
-    "upright": "Đạp ga thẳng tiến, khóa mục tiêu rồi là không ai cản được — khí thế đang lên.",
-    "reversed": "Tay lái hơi rung, nóng vội quá nên dễ lạc nhịp hoặc vấp ổ gà bất ngờ."
+    "vi": "Cỗ Xe",
+    "upright": "Bứt tốc, tập trung cao độ, giữ tay lái vững để cán đích.",
+    "reversed": "Mất lái, kéo co nội tâm hoặc đốt giai đoạn."
   },
   {
     "name": "Strength",
-    "upright": "Không cần gào thét vẫn thắng — sự mềm dẻo và lì đòn bên trong mới là át chủ bài.",
-    "reversed": "Tự nghi ngờ bản thân hơi nhiều, dễ nổi nóng hoặc buông tay sớm hơn thực lực."
+    "vi": "Sức Mạnh",
+    "upright": "Mềm mỏng mà bền bỉ, tự chủ cảm xúc không cần gồng.",
+    "reversed": "Cạn pin, dễ tự ti hoặc nóng nảy mất kiểm soát."
   },
   {
     "name": "The Hermit",
-    "upright": "Tắt thông báo một hôm, chui vào hang soi đèn tự hỏi mình thật sự muốn gì.",
-    "reversed": "Tự nhốt mình lâu quá thành xa cách, né tránh chuyện cần đối mặt."
+    "vi": "Ẩn Sĩ",
+    "upright": "Lùi lại một bước để chiêm nghiệm và tự tìm câu trả lời.",
+    "reversed": "Tự cô lập quá mức, khép cửa hoặc trốn tránh thực tế."
   },
   {
     "name": "Wheel of Fortune",
-    "upright": "Bánh xe đổi chiều rồi đó, có cú twist bất ngờ — lẹ tay bắt sóng.",
-    "reversed": "Đang kẹt ở khúc cua chậm, càng cố ép càng dễ dội ngược."
+    "vi": "Bánh Xe Vận Mệnh",
+    "upright": "Xoay chiều, cơ hội bất ngờ, nhịp đời đổi sang trang mới.",
+    "reversed": "Kẹt nhịp, gặp biến cố ngoài dự tính nhưng vẫn có thể thích nghi."
   },
   {
     "name": "Justice",
-    "upright": "Gieo gì gặt nấy, mọi thứ lên bàn cân sòng phẳng — cứ thẳng thắn là có lợi.",
-    "reversed": "Cán cân hơi nghiêng, có chỗ mập mờ hoặc né tránh phần trách nhiệm của mình."
+    "vi": "Công Lý",
+    "upright": "Sòng phẳng, rõ trắng đen, nhân quả trả đúng phần.",
+    "reversed": "Thiên vị, né trách nhiệm hoặc cân đo thiếu công bằng."
   },
   {
     "name": "The Hanged Man",
-    "upright": "Bị treo ngược một chút không phải thua, mà để nhìn ra góc khuất người khác không thấy.",
-    "reversed": "Dậm chân tại chỗ vì cố chấp, chờ đợi một tín hiệu chẳng tới."
+    "vi": "Người Treo Ngược",
+    "upright": "Đổi góc nhìn, tạm dừng có chủ đích để thấy bức tranh thật.",
+    "reversed": "Mắc kẹt vô ích, cố chấp giữ thế cũ dù không còn tác dụng."
   },
   {
     "name": "Death",
-    "upright": "Đóng cửa cũ để dọn chỗ cho màn lột xác — nghe tên ghê vậy thôi chứ toàn là reset.",
-    "reversed": "Cố níu mấy thứ đã hết date nên tự làm mình nặng nề."
+    "vi": "Cái Chết",
+    "upright": "Khép lại một chu kỳ, chuyển hóa mạnh mẽ để cái mới mọc lên.",
+    "reversed": "Níu giữ cái cũ, sợ đổi thay nên tự làm mình trì trệ."
   },
   {
     "name": "Temperance",
-    "upright": "Pha chế vừa đủ, không cực đoan — giữ nhịp đều tay là đi đường dài ngon.",
-    "reversed": "Quá tay hoặc thiếu kiên nhẫn, dễ làm mọi chuyện bốc hỏa rồi nguội nhanh."
+    "vi": "Tiết Chế",
+    "upright": "Cân bằng, dung hòa, kiên nhẫn pha trộn mọi thứ vừa vặn.",
+    "reversed": "Cực đoan, thiếu tiết chế hoặc mất nhịp điều độ."
   },
   {
     "name": "The Devil",
-    "upright": "Dính thính, dính kèo hoặc dính thói quen cuốn tới mức khó dứt — tỉnh táo coi chừng hớ.",
-    "reversed": "Tỉnh mộng rồi, nhận ra sợi dây trói và chuẩn bị giành lại quyền tự quyết."
+    "vi": "Ác Quỷ",
+    "upright": "Ràng buộc, cám dỗ, thói quen xấu hoặc mối quan hệ bám víu.",
+    "reversed": "Nhận ra xiềng xích, bắt đầu gỡ rối và giành lại quyền tự chủ."
   },
   {
     "name": "The Tower",
-    "upright": "Sét đánh ngang tai, vỡ kế hoạch cũ — đau nhanh nhưng dọn sạch mấy thứ mục ruỗng.",
-    "reversed": "Cố trát xi măng lên vết nứt, trì hoãn cú đổi đời sớm muộn cũng tới."
+    "vi": "Tòa Tháp",
+    "upright": "Sụp đổ đột ngột, phá vỡ ảo tưởng để dọn đường xây lại.",
+    "reversed": "Trì hoãn cú hích cần thiết hoặc rung lắc nhẹ nhưng vẫn cảnh báo."
   },
   {
     "name": "The Star",
-    "upright": "Sau cơn mưa có đèn dẫn đường — niềm tin và cảm hứng quay lại rất dịu.",
-    "reversed": "Đang hơi xỉu mood, nhìn đâu cũng thấy xa vời nhưng ánh sáng chưa tắt hẳn."
+    "vi": "Ngôi Sao",
+    "upright": "Hy vọng, chữa lành, có ánh sáng dẫn đường sau cơn bão.",
+    "reversed": "Mất niềm tin tạm thời, chán nản hoặc nhìn đâu cũng thấy xa."
   },
   {
     "name": "The Moon",
-    "upright": "Sương mù dày đặc, overthinking dễ vẽ chuyện — khoan kết luận khi chưa thấy rõ mặt.",
-    "reversed": "Sương tan dần, mấy nỗi sợ mơ hồ hóa ra không đáng sợ như tưởng tượng."
+    "vi": "Mặt Trăng",
+    "upright": "Mơ hồ, ám ảnh, nhiều lớp nghĩa — đừng vội kết luận lúc này.",
+    "reversed": "Sương mù dần tan, sự thật lộ diện bớt hoang mang."
   },
   {
     "name": "The Sun",
-    "upright": "Rực rỡ, sáng rõ, trúng vía vui — cứ tự tin bước ra sân khấu mà nhận spotlight.",
-    "reversed": "Nắng bị mây che tạm thời, vẫn có tin vui nhưng kỳ vọng bớt đẩy lên nóc."
+    "vi": "Mặt Trời",
+    "upright": "Rõ ràng, rực rỡ, thành tựu và năng lượng tích cực lan tỏa.",
+    "reversed": "Hào quang bị che bớt, hơi mệt hoặc kỳ vọng hơi cao."
   },
   {
     "name": "Judgement",
-    "upright": "Tiếng chuông gọi dậy — tổng kết lại chặng cũ và bước sang phiên bản nâng cấp.",
-    "reversed": "Tự phán xét quá gắt hoặc chần chừ không dám nhận cơ hội đổi khác."
+    "vi": "Phán Xét",
+    "upright": "Thức tỉnh, tổng kết chặng đường, nghe đúng tiếng gọi bên trong.",
+    "reversed": "Tự phán xét gay gắt, chần chừ hoặc bỏ lỡ tín hiệu quan trọng."
   },
   {
     "name": "The World",
-    "upright": "Khép vòng tròn đẹp như mơ — chạm đích, đủ mảnh ghép, đáng ăn mừng.",
-    "reversed": "Còn đúng một bước cuối mà cứ khựng lại, thiếu xíu nữa mới trọn vẹn."
-  },
-  {
-    "name": "Ace of Wands",
-    "upright": "Mồi lửa bùng lên cực sung — có hứng là làm tới luôn, khỏi chờ hoàn hảo.",
-    "reversed": "Đốm lửa le lói, thích thì có thích mà lười khởi động."
-  },
-  {
-    "name": "Two of Wands",
-    "upright": "Đứng trên ban công ngắm bản đồ — tầm nhìn đang mở, chuẩn bị xuất phát.",
-    "reversed": "Vẽ vời nhiều nhưng ngại bước ra khỏi vùng chăn ấm."
-  },
-  {
-    "name": "Three of Wands",
-    "upright": "Tàu đã ra khơi, tín hiệu tốt bắt đầu cập bến — cứ giữ đà mở rộng.",
-    "reversed": "Hàng về chậm hơn dự kiến, dễ cụt hứng vì chờ đợi."
-  },
-  {
-    "name": "Four of Wands",
-    "upright": "Vibe tiệc tùng, chốt hạ êm đẹp, hội anh em bạn dì chung một khung hình.",
-    "reversed": "Không khí hơi lấn cấn, kế hoạch chung dễ dời lịch."
-  },
-  {
-    "name": "Five of Wands",
-    "upright": "Rộn ràng kiểu đấu khẩu vui hoặc tranh suất — ai cũng muốn thể hiện.",
-    "reversed": "Hạ hỏa rồi, bớt cãi qua cãi lại để tìm điểm chung."
-  },
-  {
-    "name": "Six of Wands",
-    "upright": "Lên bục nhận vinh quang, được gọi tên — công sức bắt đầu có người thấy.",
-    "reversed": "Dễ lên mặt hơi sớm hoặc hụt một nhịp công nhận đúng lúc cần."
-  },
-  {
-    "name": "Seven of Wands",
-    "upright": "Một mình giữ đồi nhưng vẫn trụ vững — bị ép sân cũng không chịu lùi.",
-    "reversed": "Đỡ đòn nhiều quá bắt đầu đuối sức, dễ muốn buông súng."
-  },
-  {
-    "name": "Eight of Wands",
-    "upright": "Tin tới dồn dập, nhịp chạy nhanh như chớp — không kịp chớp mắt luôn.",
-    "reversed": "Kẹt xe thông tin, hiểu lầm vặt làm nhịp plan chậm lại."
-  },
-  {
-    "name": "Nine of Wands",
-    "upright": "Bầm dập nhưng chưa gục — còn đúng chút sức cuối vẫn canh gác tới cùng.",
-    "reversed": "Cạn pin thật rồi, dựng rào phòng thủ quá cao nên tự làm mình mệt."
-  },
-  {
-    "name": "Ten of Wands",
-    "upright": "Ôm cả thế giới lên lưng — gánh nặng hơi quá tải, coi chừng sập nguồn.",
-    "reversed": "Biết chia bớt việc, đặt xuống thứ không cần phải tự gánh."
-  },
-  {
-    "name": "Page of Wands",
-    "upright": "Tò mò, hăng hái, có tin vui nhỏ làm mắt sáng lên ngay.",
-    "reversed": "Bốc đồng kiểu 'nghe hay quá làm liền' rồi nhanh chán."
-  },
-  {
-    "name": "Knight of Wands",
-    "upright": " Lao vào cuộc chơi như cơn gió — máu lửa, cuốn hút, cực hợp bứt phá.",
-    "reversed": "Nóng đầu, đổi ý xoành xoạch, chạy nhanh quá dễ quên phanh."
-  },
-  {
-    "name": "Queen of Wands",
-    "upright": "Thần thái tự nhiên, rực rỡ mà không cần gồng — vào phòng là sáng bừng.",
-    "reversed": "Dễ ghen ngầm, bốc hỏa hoặc muốn áp đặt người khác theo ý mình."
-  },
-  {
-    "name": "King of Wands",
-    "upright": "Đầu tàu chính hiệu — nhìn xa, chốt nhanh, kéo cả đội chạy theo được.",
-    "reversed": "Độc đoán hơi quá, đòi người khác phải bắt kịp tốc độ của mình."
-  },
-  {
-    "name": "Ace of Cups",
-    "upright": "Trái tim mở khóa, có nhịp rung động mới hoặc món quà cảm xúc rất ngọt.",
-    "reversed": "Đang khép cửa lòng, ngại mở lời vì sợ lại hụt hẫng."
-  },
-  {
-    "name": "Two of Cups",
-    "upright": "Ăn ý từng câu chữ — kèo đôi, tình cảm hay cộng tác đều vào khớp.",
-    "reversed": "Hai người nói hai thứ tiếng, dễ giận dỗi vu vơ."
-  },
-  {
-    "name": "Three of Cups",
-    "upright": "Hội bạn thân hết nước chấm — cười bể bụng, có chuyện để ăn mừng.",
-    "reversed": "Nhóm dễ nảy drama hoặc thấy lạc lõng ngay giữa đám đông."
-  },
-  {
-    "name": "Four of Cups",
-    "upright": "Cơ hội dâng tận miệng mà đang mải bĩu môi — ngẩng lên nhìn lại đi.",
-    "reversed": "Bớt chán đời rồi, bắt đầu chịu mở lòng đón hướng mới."
-  },
-  {
-    "name": "Five of Cups",
-    "upright": "Mải nhìn hai ly đổ mà quên còn ba ly nguyên — tiếc nuối hơi lâu.",
-    "reversed": "Chịu buông phần đã mất, bắt đầu ngẩng đầu đi tiếp."
-  },
-  {
-    "name": "Six of Cups",
-    "upright": "Gió hoài niệm thổi về — kỷ niệm cũ, người quen cũ, nhẹ nhàng mà ấm.",
-    "reversed": "Ở lì trong quá khứ lâu quá nên ngại bước sang hôm nay."
-  },
-  {
-    "name": "Seven of Cups",
-    "upright": "Menu dài dằng dặc, nhìn cái nào cũng lấp lánh — dễ hoa mắt chọn nhầm.",
-    "reversed": "Bớt mơ mộng viển vông, khoanh vùng lại thứ thực sự làm được."
-  },
-  {
-    "name": "Eight of Cups",
-    "upright": "Không phải hết thương mà thấy không còn đủ — quay lưng đi tìm tầng sâu hơn.",
-    "reversed": "Muốn đi mà chân chưa nhấc nổi, sợ đổi nên quay về chỗ cũ."
-  },
-  {
-    "name": "Nine of Cups",
-    "upright": "Vibe 'ước gì được nấy' — tự thưởng cho mình một ly được rồi đó.",
-    "reversed": "Đạt được rồi mà vẫn thấy thiếu thiếu, kỳ vọng hơi lệch pha."
-  },
-  {
-    "name": "Ten of Cups",
-    "upright": "Nhà yên, lòng êm, bức tranh gia đình/đội ngũ trọn vẹn nhất.",
-    "reversed": "Trong ấm ngoài chưa hẳn êm, kỳ vọng cao dễ chạm tự ái."
-  },
-  {
-    "name": "Page of Cups",
-    "upright": "Tin nhắn dễ thương, ý tưởng bay bổng — trái tim đang mềm lại.",
-    "reversed": "Nhạy cảm quá mức, dễ tự suy diễn rồi giấu trong bụng."
-  },
-  {
-    "name": "Knight of Cups",
-    "upright": "Lời mời ngọt ngào, lãng mạn hết nấc — nghe là muốn xiêu lòng.",
-    "reversed": "Nói hay hơn làm, cảm xúc lên xuống thất thường khó nắm."
-  },
-  {
-    "name": "Queen of Cups",
-    "upright": "Đọc vị cực chuẩn, dịu dàng mà có chiều sâu — chỗ dựa cảm xúc xịn.",
-    "reversed": "Dễ bị mood người khác kéo chìm, nhạy cảm quá đà."
-  },
-  {
-    "name": "King of Cups",
-    "upright": "Sóng gió ngoài kia mặc kệ, bên trong vẫn điềm tĩnh xử lý gọn.",
-    "reversed": "Nén cảm xúc lâu ngày dễ bật ngược, hơi khó đoán."
-  },
-  {
-    "name": "Ace of Swords",
-    "upright": "Một nhát cắt đứt mù mờ — sáng não, rõ sự thật, chốt dứt khoát.",
-    "reversed": "Đầu óc rối như tơ vò, nói nhiều nhưng chưa chạm đúng trọng tâm."
-  },
-  {
-    "name": "Two of Swords",
-    "upright": "Bịt mắt cầm hai thanh kiếm — đứng im vì sợ chọn sai bên.",
-    "reversed": "Hết đường né rồi, sự thật lộ ra ép phải chọn."
-  },
-  {
-    "name": "Three of Swords",
-    "upright": "Nhói một nhịp thật — thất vọng, hụt hẫng hoặc vỡ mộng ngắn hạn.",
-    "reversed": "Vết xước đang lên da non, bớt tự hành hạ bằng ký ức."
-  },
-  {
-    "name": "Four of Swords",
-    "upright": "Chế độ máy bay — ngủ một giấc thật sâu rồi hẵng tính tiếp.",
-    "reversed": "Cố cày khi cạn sức, dễ cáu gắt và làm sai vặt."
-  },
-  {
-    "name": "Five of Swords",
-    "upright": "Thắng trận nhưng mất lòng — cãi cho bằng được thì chẳng ai vui.",
-    "reversed": "Hạ đao xuống, nhận ra có những cuộc tranh hơn thua không đáng."
-  },
-  {
-    "name": "Six of Swords",
-    "upright": "Thuyền rời vùng sóng dữ sang mặt nước êm hơn — nhẹ đầu dần.",
-    "reversed": "Chưa dứt được cái đuôi cũ, đi tới đâu vẫn thấy vướng."
-  },
-  {
-    "name": "Seven of Swords",
-    "upright": "Đi nước cờ kín, khôn khéo — nhưng nhớ coi chừng có người giấu bài.",
-    "reversed": "Đánh trống lảng khó qua mặt, lộ chuyện thì nên nhận thẳng."
-  },
-  {
-    "name": "Eight of Swords",
-    "upright": "Tưởng bị khóa chặt nhưng cửa thật ra hé — sợ hãi đang tự dựng tường.",
-    "reversed": "Tháo được băng bịt mắt rồi, bắt đầu thấy lối thoát."
-  },
-  {
-    "name": "Nine of Swords",
-    "upright": "2 giờ sáng và kịch bản tự biên tự diễn — lo xa quá mức cần thiết.",
-    "reversed": "Bớt tự dọa mình, chia nhỏ chuyện ra xử lý sẽ nhẹ hơn nhiều."
-  },
-  {
-    "name": "Ten of Swords",
-    "upright": "Chạm đáy rồi thì chỉ còn đường đi lên — kết thúc đau nhưng dứt điểm.",
-    "reversed": "Gượng dậy sau cú ngã, tệ nhất đã qua rồi."
-  },
-  {
-    "name": "Page of Swords",
-    "upright": "Tai mắt tinh tường, hỏi thẳng trúng tim đen — tò mò có duyên.",
-    "reversed": "Mồm đi trước não, dễ vướng lời ra tiếng vào."
-  },
-  {
-    "name": "Knight of Swords",
-    "upright": "Xông thẳng vào vấn đề, sắc bén và nhanh gọn — không vòng vo.",
-    "reversed": "Nói năng hơi gắt, lao nhanh quá nên dễ gạt phăng ý kiến khác."
-  },
-  {
-    "name": "Queen of Swords",
-    "upright": "Tỉnh táo, thẳng như ruột ngựa, không dễ bị dắt mũi — nhìn là thấy ngay.",
-    "reversed": "Lạnh lùng hơi quá tay, nói thật nhưng nghe hơi sát thương."
-  },
-  {
-    "name": "King of Swords",
-    "upright": "Đầu lạnh, lý trí sắc, phân xử cực chuẩn — nói một là một.",
-    "reversed": "Lấy logic đè người khác, hơi cứng và khó gần."
-  },
-  {
-    "name": "Ace of Pentacles",
-    "upright": "Hạt mầm tiền bạc/cơ hội thật chạm tay được — khởi đầu có nền.",
-    "reversed": "Lỡ nhịp kèo ngon hoặc chi tiêu thiếu kế hoạch."
-  },
-  {
-    "name": "Two of Pentacles",
-    "upright": "Tung hứng hai ba việc vẫn không rớt quả nào — linh hoạt cực.",
-    "reversed": "Chao đảo rồi, ôm nhiều quá nên ngân sách lẫn sức lực đều hụt."
-  },
-  {
-    "name": "Three of Pentacles",
-    "upright": "Phối hợp mượt, chuyên môn được ghi nhận — làm chung ra sản phẩm xịn.",
-    "reversed": "Mạnh ai nấy chạy, thiếu kết nối nên đầu ra chưa tới."
-  },
-  {
-    "name": "Four of Pentacles",
-    "upright": "Giữ chặt ví, thủ thế an toàn — không liều nhưng chắc chân.",
-    "reversed": "Kẹt sỉ quá mức hoặc bỗng xả van tiêu mất kiểm soát."
-  },
-  {
-    "name": "Five of Pentacles",
-    "upright": "Đang thấy lạnh ví hoặc hụt hơi — nhớ là vẫn có người sẵn sàng chìa tay.",
-    "reversed": "Qua đoạn eo hẹp, bắt đầu có cứu viện hoặc lối xoay tiền."
-  },
-  {
-    "name": "Six of Pentacles",
-    "upright": "Cho đi và nhận lại cân bằng — hào phóng đúng lúc lại hút lộc.",
-    "reversed": "Kèo không đều tay, có chỗ ràng buộc hoặc nợ nần tâm lý."
-  },
-  {
-    "name": "Seven of Pentacles",
-    "upright": "Cây đang lớn, đừng đào lên đếm rễ — kiên nhẫn đo lại hiệu quả.",
-    "reversed": "Nóng ruột đòi hái quả sớm, hoặc cày sai hướng."
-  },
-  {
-    "name": "Eight of Pentacles",
-    "upright": "Mài dao từng chút, cày tay nghề nghiêm túc — chất lượng sẽ tự lên tiếng.",
-    "reversed": "Làm cho xong chuyện, chán nghề hoặc cầu toàn đến kẹt."
-  },
-  {
-    "name": "Nine of Pentacles",
-    "upright": "Tự chủ, sang xịn, tự rót ly thưởng thành quả của chính mình.",
-    "reversed": "Gồng sang để giữ sĩ diện, tài chính chưa thật sự rảnh tay."
-  },
-  {
-    "name": "Ten of Pentacles",
-    "upright": "Nền móng dày, di sản bền — sung túc cả vật chất lẫn sự yên tâm.",
-    "reversed": "Rạn nứt chuyện tiền bạc/gia sản, kế hoạch dài hạn bị lung lay."
-  },
-  {
-    "name": "Page of Pentacles",
-    "upright": "Học một kỹ năng mới có tính ứng dụng cao — bước nhỏ mà chắc.",
-    "reversed": "Lười ghi chép, thiếu lộ trình nên tiến độ ì ạch."
-  },
-  {
-    "name": "Knight of Pentacles",
-    "upright": "Chậm mà chắc như xe lu — không màu mè nhưng giao việc là yên tâm.",
-    "reversed": "Bảo thủ, ì một chỗ, ngại đổi cách làm dù đã lỗi thời."
-  },
-  {
-    "name": "Queen of Pentacles",
-    "upright": "Vừa ấm áp vừa thực tế — quán xuyến nhà cửa lẫn tiền nong đều gọn.",
-    "reversed": "Ôm đồm quá nhiều, lo cơm áo gạo tiền tới mức căng thẳng."
-  },
-  {
-    "name": "King of Pentacles",
-    "upright": "Trùm quản trị, mát tay làm ăn — đứng đâu cũng tạo ra giá trị.",
-    "reversed": "Đặt nặng vật chất lên trên tình cảm, lì lợm khó thương lượng."
+    "vi": "Thế Giới",
+    "upright": "Hoàn tất, trọn vẹn, khép lại đẹp để sang một vòng mới.",
+    "reversed": "Còn một bước cuối chưa khép, thiếu chút hoàn thiện để chốt sổ."
   }
 ]
