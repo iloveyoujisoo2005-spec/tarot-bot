@@ -1,4 +1,5 @@
 import json
+import os
 import random
 import discord
 from discord.ext import commands
@@ -192,7 +193,7 @@ def build_reading(question: str, card: dict, orientation: str) -> str:
         angle = "Chiều ngược nhắc bạn rà lại điểm nghẽn bên trong trước khi tăng tốc."
 
     return (
-        f" ({card['vi']}) — {orientation_vi}**\n"
+        f"**{card['name']} ({card['vi']}) — {orientation_vi}**\n"
         f"• {context_line}\n"
         f"• {angle}\n"
         f"• {action_line}"
@@ -204,7 +205,7 @@ class PickCardView(discord.ui.View):
         super().__init__(timeout=120)
         self.author_id = author_id
         self.question = question
-        self.choices = choices  # 3 lá đã tráo sẵn
+        self.choices = choices
 
     async def _handle_pick(self, interaction: discord.Interaction, index: int):
         if interaction.user.id != self.author_id:
@@ -239,13 +240,13 @@ class PickCardView(discord.ui.View):
 
 intents = discord.Intents.default()
 intents.message_content = True
-bot = commands.Bot(command_prefix="!", intents=intents)
+bot = commands.Bot(command_prefix="", intents=intents)
 
 
 @bot.command(name="tarot")
 async def tarot_cmd(ctx: commands.Context, *, question: str = None):
     if not question:
-        await ctx.send("Dùng: `!tarot <câu hỏi>` — ví dụ: `!tarot mai t nên làm gì`")
+        await ctx.send("Dùng: `tarot <câu hỏi>` — ví dụ: `tarot mai t nên làm gì`")
         return
 
     sampled = random.sample(TAROT_DECK, 3)
@@ -254,4 +255,8 @@ async def tarot_cmd(ctx: commands.Context, *, question: str = None):
     await ctx.send(f"Câu hỏi: **{question}**\nChọn 1 lá để mở thông điệp:", view=view)
 
 
-bot.run("DISCORD_BOT_TOKEN")
+if __name__ == "__main__":
+    token = os.getenv("DISCORD_BOT_TOKEN")
+    if not token:
+        raise ValueError("Chưa tìm thấy biến môi trường DISCORD_BOT_TOKEN trên Render!")
+    bot.run(token)
