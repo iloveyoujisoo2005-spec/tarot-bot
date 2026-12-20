@@ -111,7 +111,7 @@ class ReadingEngine:
             )
         ):
             return "yes_no_luck"
-        if "nên" in q_low and "không" in q_low:
+        if re.search(r"\b(?:có\s+nên|nên)\b.*\bkhông\b", q_low):
             return "should_do"
         if any(k in q_low for k in ("ai sẽ", "đội nào", "bên nào", "vô địch", "thắng")):
             return "who_winner"
@@ -324,15 +324,20 @@ class ReadingEngine:
         if cached is not None:
             return cached
 
-        if self.gemini_client is not None and q_display:
+        if self.gemini_client is not None:
+            prompt_focus = (
+                f"Câu hỏi cụ thể: {q_display}"
+                if q_display
+                else f"Người dùng không nhập câu hỏi riêng; hãy giải theo chủ đề: {topic_label}."
+            )
             prompt = (
                 "Bạn là người giải Tarot thẳng thắn, thực tế, không lan man.\n"
                 f"Chế độ: {'Trả lời trực tiếp câu hỏi' if direct_question_mode else f'Chủ đề {topic_label}'}\n"
-                f"Câu hỏi: {q_display}\n"
+                f"{prompt_focus}\n"
                 f"Lá bài: {card_title} ({orientation})\n"
                 f"Ý nghĩa gốc: {base_meaning}\n\n"
                 "Yêu cầu:\n"
-                "1. Câu đầu tiên trả lời thẳng vào câu hỏi (không dùng mẫu sáo rỗng).\n"
+                "1. Câu đầu tiên trả lời thẳng vào câu hỏi/chủ đề (không dùng mẫu sáo rỗng).\n"
                 "2. Nêu rõ vì sao lá bài này xuất hiện cho câu hỏi đó dựa trên biểu tượng của lá.\n"
                 "3. Kết thúc bằng 1 hành động cụ thể."
             )
@@ -350,8 +355,9 @@ class ReadingEngine:
                     result = text.strip()
                     self._set_cached(cache_key, result)
                     return result
+                print("Gemini fallback (EmptyResponse): resp.text trống.")
             except Exception as exc:
-                print(f"Gemini fallback ({type(exc).__name__}): {exc}")
+                print(f"Gemini fallback ({type(exc).__name__}): {exc!r}")
 
         return self.build_smart_fallback(
             card_title=card_title,
