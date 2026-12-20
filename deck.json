@@ -1,0 +1,392 @@
+[
+  {
+    "name": "The Fool",
+    "upright": "Khởi đầu mới, tự do, ngây thơ, dám bước vào hành trình mới.",
+    "reversed": "Bốc đồng, thiếu chuẩn bị, liều lĩnh, do dự."
+  },
+  {
+    "name": "The Magician",
+    "upright": "Chủ động, tài năng, sáng tạo, biến ý tưởng thành hiện thực.",
+    "reversed": "Thiếu tập trung, thao túng, lãng phí tiềm năng, trì hoãn."
+  },
+  {
+    "name": "The High Priestess",
+    "upright": "Trực giác, bí ẩn, tĩnh lặng, lắng nghe tiếng nói bên trong.",
+    "reversed": "Bỏ qua trực giác, bí mật bị che giấu, thiếu rõ ràng."
+  },
+  {
+    "name": "The Empress",
+    "upright": "Sung túc, sáng tạo, nuôi dưỡng, tình yêu thương và sự chở che.",
+    "reversed": "Phụ thuộc cảm xúc, cạn kiệt năng lượng, thiếu chăm sóc bản thân."
+  },
+  {
+    "name": "The Emperor",
+    "upright": "Kỷ luật, quyền lực, ổn định, khả năng lãnh đạo và kiểm soát.",
+    "reversed": "Cứng nhắc, độc đoán, thiếu linh hoạt, lạm dụng quyền lực."
+  },
+  {
+    "name": "The Hierophant",
+    "upright": "Truyền thống, học hỏi, niềm tin, tuân thủ quy chuẩn.",
+    "reversed": "Phá cách, nổi loạn, nghi ngờ quy tắc cũ, tự do cá nhân."
+  },
+  {
+    "name": "The Lovers",
+    "upright": "Tình yêu, sự hòa hợp, lựa chọn quan trọng từ trái tim.",
+    "reversed": "Mất cân bằng, xung đột, lựa chọn sai lầm, thiếu gắn kết."
+  },
+  {
+    "name": "The Chariot",
+    "upright": "Ý chí mạnh mẽ, quyết tâm, chiến thắng, tiến về phía trước.",
+    "reversed": "Mất kiểm soát, thiếu phương hướng, nóng vội, chướng ngại."
+  },
+  {
+    "name": "Strength",
+    "upright": "Dũng cảm, kiên nhẫn, kiểm soát nội tâm, lòng trắc ẩn.",
+    "reversed": "Tự ti, yếu đuối, thiếu tự chủ, nghi ngờ bản thân."
+  },
+  {
+    "name": "The Hermit",
+    "upright": "Chiêm nghiệm, tìm kiếm chân lý, dành thời gian ở một mình.",
+    "reversed": "Cô lập, thu mình quá mức, né tránh thực tại, lạc lối."
+  },
+  {
+    "name": "Wheel of Fortune",
+    "upright": "Vận may xoay chuyển, chu kỳ mới, cơ hội bất ngờ, định mệnh.",
+    "reversed": "Xui xẻo tạm thời, kháng cự thay đổi, mất kiểm soát."
+  },
+  {
+    "name": "Justice",
+    "upright": "Công bằng, sự thật, nhân quả, quyết định minh bạch.",
+    "reversed": "Bất công, thiếu trung thực, né tránh trách nhiệm."
+  },
+  {
+    "name": "The Hanged Man",
+    "upright": "Tạm dừng, hy sinh, nhìn vấn đề từ góc độ mới.",
+    "reversed": "Trì trệ, cố chấp, do dự không đáng có, chờ đợi vô ích."
+  },
+  {
+    "name": "Death",
+    "upright": "Kết thúc một chu kỳ để tái sinh, chuyển hóa mạnh mẽ.",
+    "reversed": "Sợ thay đổi, bám víu quá khứ, trì hoãn sự kết thúc."
+  },
+  {
+    "name": "Temperance",
+    "upright": "Cân bằng, điều độ, kiên nhẫn, hòa hợp giữa các thái cực.",
+    "reversed": "Mất cân bằng, thái quá, vội vàng, thiếu kiên nhẫn."
+  },
+  {
+    "name": "The Devil",
+    "upright": "Cám dỗ, ràng buộc, ám ảnh vật chất hoặc thói quen xấu.",
+    "reversed": "Giải thoát, nhận ra xiềng xích, giành lại quyền kiểm soát."
+  },
+  {
+    "name": "The Tower",
+    "upright": "Biến cố bất ngờ, sụp đổ cấu trúc cũ để xây lại nền móng mới.",
+    "reversed": "Né tránh thảm họa, sợ đối mặt sự thật, trì hoãn thay đổi."
+  },
+  {
+    "name": "The Star",
+    "upright": "Hy vọng, chữa lành, niềm tin, nguồn cảm hứng mới.",
+    "reversed": "Mất niềm tin, thất vọng, bi quan, thiếu cảm hứng."
+  },
+  {
+    "name": "The Moon",
+    "upright": "Ảo giác, trực giác mạnh, nỗi sợ tiềm ẩn, sự mơ hồ.",
+    "reversed": "Sáng tỏ, giải tỏa nỗi sợ, nhìn thấu sự thật."
+  },
+  {
+    "name": "The Sun",
+    "upright": "Thành công, niềm vui, năng lượng tích cực, sự rõ ràng.",
+    "reversed": "Buồn bã tạm thời, thiếu tự tin, kỳ vọng quá mức."
+  },
+  {
+    "name": "Judgement",
+    "upright": "Thức tỉnh, đánh giá lại bản thân, tiếng gọi mới, tha thứ.",
+    "reversed": "Tự chỉ trích, do dự, bỏ lỡ cơ hội thay đổi."
+  },
+  {
+    "name": "The World",
+    "upright": "Hoàn thành, viên mãn, thành tựu lớn, khép lại một hành trình.",
+    "reversed": "Chưa trọn vẹn, trì hoãn, còn thiếu bước cuối cùng."
+  },
+  {
+    "name": "Ace of Wands",
+    "upright": "Nguồn cảm hứng mới, nhiệt huyết, cơ hội sáng tạo.",
+    "reversed": "Chần chừ, thiếu động lực, ý tưởng bị đình trệ."
+  },
+  {
+    "name": "Two of Wands",
+    "upright": "Lập kế hoạch tương lai, tầm nhìn xa, sẵn sàng khám phá.",
+    "reversed": "Sợ bước ra vùng an toàn, thiếu kế hoạch, do dự."
+  },
+  {
+    "name": "Three of Wands",
+    "upright": "Mở rộng quy mô, mong đợi kết quả tốt, tiến triển thuận lợi.",
+    "reversed": "Trì hoãn, thất vọng, chướng ngại trong kế hoạch."
+  },
+  {
+    "name": "Four of Wands",
+    "upright": "Ăn mừng, hạnh phúc, ổn định, sự gắn kết gia đình/đội nhóm.",
+    "reversed": "Mất hòa khí, thiếu ổn định, sự kiện bị hoãn."
+  },
+  {
+    "name": "Five of Wands",
+    "upright": "Cạnh tranh, tranh cãi nhỏ, bất đồng quan điểm.",
+    "reversed": "Hòa giải, tránh xung đột, tìm lại tiếng nói chung."
+  },
+  {
+    "name": "Six of Wands",
+    "upright": "Chiến thắng, được công nhận, tự tin, tiến bộ.",
+    "reversed": "Kiêu ngạo, thất bại tạm thời, thiếu sự công nhận."
+  },
+  {
+    "name": "Seven of Wands",
+    "upright": "Bảo vệ lập trường, kiên trì trước áp lực và thử thách.",
+    "reversed": "Bỏ cuộc, choáng ngợp, thiếu tự tin khi đối đầu."
+  },
+  {
+    "name": "Eight of Wands",
+    "upright": "Tin tức đến nhanh, tiến triển thần tốc, hành động quyết đoán.",
+    "reversed": "Trì trệ, hiểu lầm, kế hoạch bị chậm lại."
+  },
+  {
+    "name": "Nine of Wands",
+    "upright": "Kiên cường, bền bỉ, cảnh giác dù đã mệt mỏi.",
+    "reversed": "Kiệt sức, phòng thủ quá mức, muốn buông xuôi."
+  },
+  {
+    "name": "Ten of Wands",
+    "upright": "Gánh nặng trách nhiệm, làm việc quá sức, áp lực chồng chất.",
+    "reversed": "Biết buông bỏ bớt gánh nặng, chia sẻ trách nhiệm."
+  },
+  {
+    "name": "Page of Wands",
+    "upright": "Nhiệt tình, tò mò, tin tức mới đầy cảm hứng.",
+    "reversed": "Thiếu kiên nhẫn, bốc đồng, ý tưởng chưa thực tế."
+  },
+  {
+    "name": "Knight of Wands",
+    "upright": "Năng động, táo bạo, đam mê, thích phiêu lưu.",
+    "reversed": "Nóng nảy, thiếu kiên định, hành động thiếu suy nghĩ."
+  },
+  {
+    "name": "Queen of Wands",
+    "upright": "Tự tin, quyến rũ, độc lập, tràn đầy năng lượng tích cực.",
+    "reversed": "Ghen tị, nóng tính, thiếu tự tin ngầm, áp đặt."
+  },
+  {
+    "name": "King of Wands",
+    "upright": "Lãnh đạo tài ba, tầm nhìn lớn, quyết đoán và truyền cảm hứng.",
+    "reversed": "Độc đoán, nóng vội, kỳ vọng quá cao vào người khác."
+  },
+  {
+    "name": "Ace of Cups",
+    "upright": "Tình yêu mới, cảm xúc tràn đầy, sự chữa lành và trực giác.",
+    "reversed": "Tổn thương cảm xúc, kìm nén tình cảm, khép lòng."
+  },
+  {
+    "name": "Two of Cups",
+    "upright": "Kết nối sâu sắc, tình yêu song phương, hợp tác ăn ý.",
+    "reversed": "Rạn nứt, hiểu lầm, mất cân bằng trong mối quan hệ."
+  },
+  {
+    "name": "Three of Cups",
+    "upright": "Tình bạn, niềm vui, tiệc tùng, ăn mừng cùng người thân.",
+    "reversed": "Rạn nứt nhóm bạn, thị phi, cảm thấy cô đơn giữa đám đông."
+  },
+  {
+    "name": "Four of Cups",
+    "upright": "Thờ ơ, chán nản, bỏ lỡ cơ hội trước mắt vì mãi suy nghĩ.",
+    "reversed": "Tỉnh ngộ, sẵn sàng đón nhận cơ hội và góc nhìn mới."
+  },
+  {
+    "name": "Five of Cups",
+    "upright": "Tiếc nuối, mất mát, tập trung quá nhiều vào điều đã qua.",
+    "reversed": "Chấp nhận mất mát, chữa lành, bước tiếp về phía trước."
+  },
+  {
+    "name": "Six of Cups",
+    "upright": "Hoài niệm, ký ức đẹp, sự ngây thơ, gặp lại người cũ.",
+    "reversed": "Sống mãi trong quá khứ, khó trưởng thành, buông bỏ ký ức."
+  },
+  {
+    "name": "Seven of Cups",
+    "upright": "Nhiều lựa chọn, mơ mộng, dễ bị cám dỗ bởi ảo tưởng.",
+    "reversed": "Tỉnh táo hơn, xác định rõ mục tiêu và lựa chọn thực tế."
+  },
+  {
+    "name": "Eight of Cups",
+    "upright": "Rời bỏ điều không còn phù hợp để tìm kiếm ý nghĩa sâu sắc hơn.",
+    "reversed": "Do dự chưa dám rời đi, sợ thay đổi, quay lại thói quen cũ."
+  },
+  {
+    "name": "Nine of Cups",
+    "upright": "Ước nguyện thành hiện thực, hài lòng, viên mãn cảm xúc.",
+    "reversed": "Tham lam, chưa thấy đủ, thất vọng vì kỳ vọng sai."
+  },
+  {
+    "name": "Ten of Cups",
+    "upright": "Hạnh phúc trọn vẹn, gia đình hòa thuận, bình yên lâu dài.",
+    "reversed": "Xung đột gia đình, bất hòa, kỳ vọng không khớp thực tế."
+  },
+  {
+    "name": "Page of Cups",
+    "upright": "Tin vui tình cảm, sự sáng tạo, nhạy cảm và lãng mạn.",
+    "reversed": "Nhạy cảm quá mức, thiếu thực tế, giấu cảm xúc."
+  },
+  {
+    "name": "Knight of Cups",
+    "upright": "Lãng mạn, quyến rũ, đi theo tiếng gọi trái tim, lời mời ngọt ngào.",
+    "reversed": "Mơ mộng viển vông, thiếu thực tế, thay đổi thất thường."
+  },
+  {
+    "name": "Queen of Cups",
+    "upright": "Thấu cảm, dịu dàng, trực giác sắc bén, giàu lòng trắc ẩn.",
+    "reversed": "Cảm xúc chi phối quá mức, dễ tổn thương, phụ thuộc."
+  },
+  {
+    "name": "King of Cups",
+    "upright": "Bình tĩnh, chín chắn, cân bằng tốt giữa lý trí và cảm xúc.",
+    "reversed": "Kìm nén cảm xúc, thao túng tâm lý, dễ cáu gắt."
+  },
+  {
+    "name": "Ace of Swords",
+    "upright": "Đột phá tư duy, sự thật sáng tỏ, quyết định dứt khoát.",
+    "reversed": "Rối ren, thiếu minh bạch, hiểu lầm, bế tắc ý tưởng."
+  },
+  {
+    "name": "Two of Swords",
+    "upright": "Giằng co nội tâm, khó đưa ra lựa chọn, né tránh quyết định.",
+    "reversed": "Bắt buộc phải đối mặt và chọn lựa, thông tin được hé lộ."
+  },
+  {
+    "name": "Three of Swords",
+    "upright": "Đau lòng, tổn thương, thất vọng hoặc chia ly.",
+    "reversed": "Hồi phục sau nỗi đau, tha thứ, học cách buông bỏ."
+  },
+  {
+    "name": "Four of Swords",
+    "upright": "Nghỉ ngơi, hồi phục năng lượng, tĩnh tâm suy ngẫm.",
+    "reversed": "Kiệt sức vì không chịu nghỉ, nóng lòng quay lại công việc."
+  },
+  {
+    "name": "Five of Swords",
+    "upright": "Xung đột gay gắt, thắng nhưng mất mát, chơi không đẹp.",
+    "reversed": "Hòa giải, nhận ra sai lầm, chấm dứt tranh cãi vô ích."
+  },
+  {
+    "name": "Six of Swords",
+    "upright": "Vượt qua giai đoạn khó khăn, chuyển sang môi trường yên bình hơn.",
+    "reversed": "Chưa thoát khỏi rắc rối, bị kéo ngược lại vấn đề cũ."
+  },
+  {
+    "name": "Seven of Swords",
+    "upright": "Khéo léo, chiến lược riêng, cẩn thận bị giấu giếm hoặc lừa dối.",
+    "reversed": "Bí mật bị bại lộ, thú nhận, đối mặt với sự thật."
+  },
+  {
+    "name": "Eight of Swords",
+    "upright": "Cảm giác bị mắc kẹt, tự giới hạn bản thân bởi nỗi sợ.",
+    "reversed": "Thoát khỏi bế tắc, tự tin hơn, nhìn thấy lối ra."
+  },
+  {
+    "name": "Nine of Swords",
+    "upright": "Lo âu, mất ngủ, suy nghĩ quá nhiều, ám ảnh.",
+    "reversed": "Giải tỏa lo âu, đối mặt vấn đề, tìm thấy sự nhẹ nhõm."
+  },
+  {
+    "name": "Ten of Swords",
+    "upright": "Chạm đáy khó khăn, kết thúc đau đớn nhưng là dấu mốc làm lại.",
+    "reversed": "Hồi sinh, vượt qua khủng hoảng, không còn tệ hơn được nữa."
+  },
+  {
+    "name": "Page of Swords",
+    "upright": "Nhanh nhẹn, ham học hỏi, thẳng thắn, quan sát tốt.",
+    "reversed": "Hấp tấp, nói trước khi nghĩ, dễ vướng vào chuyện thị phi."
+  },
+  {
+    "name": "Knight of Swords",
+    "upright": "Quyết đoán, hành động nhanh, lý trí sắc bén, tham vọng.",
+    "reversed": "Nóng vội, hung hăng, thiếu lắng nghe người khác."
+  },
+  {
+    "name": "Queen of Swords",
+    "upright": "Thông minh, độc lập, thẳng thắn, nhìn nhận khách quan.",
+    "reversed": "Lạnh lùng quá mức, cay nghiệt, khó gần."
+  },
+  {
+    "name": "King of Swords",
+    "upright": "Công minh, trí tuệ uyên bác, tư duy logic, lãnh đạo bằng lý trí.",
+    "reversed": "Cứng nhắc, phán xét, lạm dụng lý lẽ để áp đặt."
+  },
+  {
+    "name": "Ace of Pentacles",
+    "upright": "Cơ hội tài chính mới, sự thịnh vượng, nền tảng vững chắc.",
+    "reversed": "Bỏ lỡ cơ hội, chi tiêu thiếu kế hoạch, khởi đầu chậm."
+  },
+  {
+    "name": "Two of Pentacles",
+    "upright": "Cân bằng nhiều việc cùng lúc, linh hoạt, quản lý tài chính.",
+    "reversed": "Quá tải, mất cân bằng công việc và tiền bạc."
+  },
+  {
+    "name": "Three of Pentacles",
+    "upright": "Hợp tác đội nhóm, học hỏi kỹ năng, được đánh giá cao chuyên môn.",
+    "reversed": "Thiếu phối hợp, làm việc rời rạc, chất lượng giảm sút."
+  },
+  {
+    "name": "Four of Pentacles",
+    "upright": "Tiết kiệm, bảo toàn tài sản, an toàn tài chính.",
+    "reversed": "Keo kiệt, sợ mất mát quá mức hoặc chi tiêu mất kiểm soát."
+  },
+  {
+    "name": "Five of Pentacles",
+    "upright": "Khó khăn tài chính, cảm giác thiếu thốn hoặc bị bỏ rơi.",
+    "reversed": "Vượt qua giai đoạn túng thiếu, nhận được sự giúp đỡ."
+  },
+  {
+    "name": "Six of Pentacles",
+    "upright": "Hào phóng, chia sẻ, cho đi và nhận lại xứng đáng.",
+    "reversed": "Lợi ích không công bằng, nợ nần, cho đi có điều kiện."
+  },
+  {
+    "name": "Seven of Pentacles",
+    "upright": "Kiên nhẫn chờ kết quả, đánh giá lại hiệu quả đầu tư/công sức.",
+    "reversed": "Nóng vội muốn thấy kết quả, đầu tư công sức sai chỗ."
+  },
+  {
+    "name": "Eight of Pentacles",
+    "upright": "Chăm chỉ, rèn luyện kỹ năng, tập trung hoàn thiện bản thân.",
+    "reversed": "Làm việc qua loa, thiếu động lực, cầu toàn quá mức."
+  },
+  {
+    "name": "Nine of Pentacles",
+    "upright": "Độc lập tài chính, thành tựu cá nhân, tận hưởng thành quả.",
+    "reversed": "Lệ thuộc tài chính, chi tiêu quá đà để thể hiện."
+  },
+  {
+    "name": "Ten of Pentacles",
+    "upright": "Giàu có bền vững, di sản, gia đình sung túc và ổn định.",
+    "reversed": "Tranh chấp tài sản, thiếu ổn định lâu dài về tài chính."
+  },
+  {
+    "name": "Page of Pentacles",
+    "upright": "Học hỏi nghiêm túc, cơ hội công việc/học tập thực tế.",
+    "reversed": "Lười biếng, thiếu kế hoạch, chậm tiến bộ."
+  },
+  {
+    "name": "Knight of Pentacles",
+    "upright": "Cần mẫn, đáng tin cậy, kiên trì từng bước chắc chắn.",
+    "reversed": "Bảo thủ, chậm chạp, dễ nhàm chán với thói quen cũ."
+  },
+  {
+    "name": "Queen of Pentacles",
+    "upright": "Đảm đang, thực tế, ấm áp, giỏi quản lý tài chính và cuộc sống.",
+    "reversed": "Ôm đồm quá nhiều việc, lo lắng tiền bạc thái quá."
+  },
+  {
+    "name": "King of Pentacles",
+    "upright": "Thành đạt, vững vàng, hào phóng, bậc thầy về quản lý và kinh doanh.",
+    "reversed": "Tham lam, cứng đầu, đặt nặng vật chất hơn tình cảm."
+  }
+]o
