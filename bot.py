@@ -146,6 +146,7 @@ def generate_reading_text(
     is_reversed: bool,
     topic_label: str,
     question: str,
+    direct_question_mode: bool = False,
 ) -> str:
     orientation = "Ngược" if is_reversed else "Xuôi"
     base_meaning = card.reversed if is_reversed else card.upright
@@ -153,15 +154,26 @@ def generate_reading_text(
     card_title = f"{card.vi_name} ({card.name})" if card.vi_name != card.name else card.name
 
     if gemini_client is not None:
-        prompt = (
-            "Bạn là người giải Tarot tinh tế, ngắn gọn, thực tế, không phán xét.\n"
-            f"Chủ đề: {topic_label}\n"
-            f"Câu hỏi người chơi: {q_display}\n"
-            f"Lá bài: {card_title} ({orientation})\n"
-            f"Từ khóa/ý nghĩa gốc: {base_meaning}\n\n"
-            "Hãy viết 1 đoạn giải nghĩa tiếng Việt (~4-6 câu) nối trực tiếp lá bài với câu hỏi, "
-            "kết thúc bằng 1 lời khuyên hành động nhỏ."
-        )
+        if direct_question_mode:
+            prompt = (
+                "Bạn là người giải Tarot tinh tế, thẳng thắn, thực tế, không phán xét.\n"
+                f"Câu hỏi cụ thể của người chơi: {q_display}\n"
+                f"Lá bài được chọn: {card_title} ({orientation})\n"
+                f"Từ khóa/ý nghĩa gốc: {base_meaning}\n\n"
+                "Hãy trả lời trực diện câu hỏi của người chơi dựa trên lá bài này (~4-6 câu tiếng Việt), "
+                "nêu rõ xu hướng/ẩn ý (có thể gợi ý Có/Chưa/Cần cân nhắc nếu hợp ngữ cảnh nhưng không khẳng định mù quáng), "
+                "và kết thúc bằng 1 lời khuyên hành động cụ thể."
+            )
+        else:
+            prompt = (
+                "Bạn là người giải Tarot tinh tế, ngắn gọn, thực tế, không phán xét.\n"
+                f"Chủ đề: {topic_label}\n"
+                f"Câu hỏi người chơi: {q_display}\n"
+                f"Lá bài: {card_title} ({orientation})\n"
+                f"Từ khóa/ý nghĩa gốc: {base_meaning}\n\n"
+                "Hãy viết 1 đoạn giải nghĩa tiếng Việt (~4-6 câu) nối trực tiếp lá bài với câu hỏi, "
+                "kết thúc bằng 1 lời khuyên hành động nhỏ."
+            )
         try:
             resp = gemini_client.models.generate_content(
                 model="gemini-2.5-flash",
@@ -171,6 +183,12 @@ def generate_reading_text(
                 return resp.text.strip()
         except Exception as exc:
             print(f"Gemini fallback: {exc}")
+
+    if direct_question_mode:
+        return (
+            f"Trả lời cho câu hỏi *\"{q_display}\"* qua lá **{card_title} ({orientation})**: "
+            f"{base_meaning}. Gợi ý: cân nhắc kỹ bối cảnh hiện tại trước khi chốt quyết định."
+        )
 
     return (
         f"**Ý nghĩa ({orientation}):** {base_meaning}\n"
@@ -217,6 +235,7 @@ class QuestionModal(discord.ui.Modal, title="Đặt câu hỏi cho lượt Tarot
             topic_key=self.topic_key,
             question=question,
             drawn=drawn,
+            direct_question_mode=False,
         )
 
         await interaction.response.send_message(
@@ -234,12 +253,14 @@ class PickCardView(discord.ui.View):
         topic_key: str,
         question: str,
         drawn: list[tuple[TarotCard, bool]],
+        direct_question_mode: bool = False,
     ) -> None:
         super().__init__(timeout=180)
         self.owner_id = owner_id
         self.topic_key = topic_key
         self.question = question
         self.drawn = drawn
+        self.direct_question_mode = direct_question_mode
         self.picked = False
 
     async def _pick(self, interaction: discord.Interaction, slot: int) -> None:
@@ -256,7 +277,7 @@ class PickCardView(discord.ui.View):
                 child.disabled = True
 
         card, is_reversed = self.drawn[slot]
-        topic_label = TOPICS[self.topic_key]
+        topic_label = TOPICS.get(self.topic_key, "Câu hỏi riêng")
         orientation = "Ngược" if is_reversed else "Xuôi"
         card_title = f"{card.vi_name} ({card.name})" if card.vi_name != card.name else card.name
 
@@ -267,7 +288,11 @@ class PickCardView(discord.ui.View):
 
         embed = discord.Embed(
             title=f"{card_title} — {orientation}",
-            description=f"Chủ đề: **{topic_label}**",
+            description=(
+                f"Câu hỏi: *{self.question}*"
+                if self.direct_question_mode
+                else f"Chủ đề: **{topic_label}**"
+            ),
             color=discord.Color.purple(),
         )
 
@@ -285,7 +310,13 @@ class PickCardView(discord.ui.View):
             )
             await interaction.followup.send(embed=embed)
 
-        reading = generate_reading_text(card, is_reversed, topic_label, self.question)
+        reading = generate_reading_text(
+            card,
+            is_reversed,
+            topic_label,
+            self.question,
+            direct_question_mode=self.direct_question_mode,
+        )
         q_part = f"**Câu hỏi:** {self.question}\n" if self.question else ""
         await interaction.followup.send(
             f"🔮 **Thông điệp dành cho bạn**\n{q_part}{reading}"
@@ -300,7 +331,7 @@ class PickCardView(discord.ui.View):
         await self._pick(interaction, 1)
 
     @discord.ui.button(label="Lá 3", style=discord.ButtonStyle.primary)
-    async def pick_3(self, interaction: discord.ui.Button, button: discord.ui.Button) -> None:
+    async def pick_3(self, interaction: discord.Interaction, button: discord.ui.Button) -> None:
         await self._pick(interaction, 2)
 
 
@@ -332,6 +363,26 @@ class TopicView(discord.ui.View):
         await self._open_modal(interaction, "general")
 
 
+def parse_tarot_message(content: str) -> tuple[str, str] | None:
+    """
+    Trả về:
+      - ("topic", "") nếu người dùng chỉ gõ "tarot"
+      - ("question", "<câu hỏi>") nếu người dùng gõ "tarot <câu hỏi>" hoặc "tarot hỏi <câu hỏi>"
+      - None nếu không phải lệnh tarot
+    """
+    text = content.strip()
+    lower = text.lower()
+    if lower == "tarot":
+        return ("topic", "")
+
+    match = re.match(r"^tarot(?:\s+h[ỏo]i)?\s+(.+)$", text, flags=re.IGNORECASE | re.DOTALL)
+    if match:
+        question = re.sub(r"\s+", " ", match.group(1)).strip()
+        if question:
+            return ("question", question)
+    return None
+
+
 class TarotBot(commands.Bot):
     def __init__(self) -> None:
         intents = discord.Intents.default()
@@ -342,10 +393,39 @@ class TarotBot(commands.Bot):
         if message.author.bot:
             return
 
-        if message.content.strip().lower() == "tarot":
+        parsed = parse_tarot_message(message.content)
+        if parsed is not None:
+            mode, question = parsed
+            if mode == "topic":
+                await message.reply(
+                    "Hôm nay bạn muốn xem Tarot về chủ đề nào?",
+                    view=TopicView(owner_id=message.author.id),
+                    mention_author=False,
+                )
+                return
+
+            if len(DECK) < 3:
+                await message.reply(
+                    "Bộ bài trong `deck.json` cần ít nhất 3 lá để trải bài.",
+                    mention_author=False,
+                )
+                return
+
+            drawn = [
+                (card, random.choice([False, True]))
+                for card in random.sample(DECK, 3)
+            ]
+            view = PickCardView(
+                owner_id=message.author.id,
+                topic_key="general",
+                question=question,
+                drawn=drawn,
+                direct_question_mode=True,
+            )
             await message.reply(
-                "Hôm nay bạn muốn xem Tarot về chủ đề nào?",
-                view=TopicView(owner_id=message.author.id),
+                f"Câu hỏi của bạn: *{question}*\n"
+                "Mình đã trải 3 lá bài úp. Hãy chọn **1 lá** để nhận câu trả lời:",
+                view=view,
                 mention_author=False,
             )
             return
