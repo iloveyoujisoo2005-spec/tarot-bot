@@ -1,3 +1,4 @@
+import asyncio
 import json
 import os
 import random
@@ -5,6 +6,7 @@ import threading
 from http.server import BaseHTTPRequestHandler, HTTPServer
 import discord
 from discord.ext import commands
+from google import genai
 
 # --- Phần giữ cổng HTTP cho Render Free (Web Service) ---
 class HealthHandler(BaseHTTPRequestHandler):
@@ -21,10 +23,38 @@ def run_health_server():
     server = HTTPServer(("0.0.0.0", port), HealthHandler)
     server.serve_forever()
 
-# --- Phần Bot Discord ---
+# --- Khởi tạo dữ liệu & AI Gemini ---
 with open("deck.json", "r", encoding="utf-8") as f:
     DECK = json.load(f)
 
+GEMINI_KEY = os.environ.get("GEMINI_API_KEY")
+ai_client = genai.Client(api_key=GEMINI_KEY) if GEMINI_KEY else None
+
+async def generate_tarot_reply(question: str | None, card: dict) -> str:
+    if not ai_client or not question:
+        return card["meaning"]
+
+    prompt = (
+        f"Bạn là một bot Tarot trên Discord, tính cách hơi bí ẩn, duyên dáng và hài hước.\n"
+        f"Người chơi hỏi: \"{question}\"\n"
+        f"Họ vừa rút được lá bài: {card['name']} ({card['orientation']}).\n"
+        f"Ý nghĩa gốc: {card['meaning']}\n\n"
+        f"Hãy trả lời ngắn gọn (3-4 câu), liên kết trực tiếp lá bài với câu hỏi một cách tự nhiên bằng tiếng Việt. "
+        f"Nếu câu hỏi hỏi về tương lai/kết quả cụ thể (như ai vô địch), hãy luận giải theo hướng ẩn dụ/tâm linh vui vẻ "
+        f"và nhắc nhẹ đây chỉ là trải bài giải trí."
+    )
+
+    try:
+        res = await asyncio.to_thread(
+            ai_client.models.generate_content,
+            model="gemini-2.5-flash",
+            contents=prompt,
+        )
+        return res.text.strip()
+    except Exception:
+        return card["meaning"]
+
+# --- Phần Bot Discord ---
 intents = discord.Intents.default()
 intents.message_content = True
 
@@ -58,21 +88,26 @@ class PickThreeView(discord.ui.View):
             )
             return
 
+        await interaction.response.defer()
+
         chosen = self.pool[index]
         for child in self.children:
             child.disabled = True
 
-        others = []
-        for i, c in enumerate(self.pool):
-            if i != index:
-                others.append(f"Lá {i+1}: **{c['name']}** ({'Ngược' if c['is_reversed'] else 'Xuôi'})")
+        reading = await generate_tarot_reply(self.question, chosen)
+
+        others = [
+            f"Lá {i+1}: **{c['name']}** ({'Ngược' if c['is_reversed'] else 'Xuôi'})"
+            for i, c in enumerate(self.pool)
+            if i != index
+        ]
 
         desc_parts = []
         if self.question:
             desc_parts.append(f"*Câu hỏi:* {self.question[:200]}")
         desc_parts.append(
-            f"Bạn đã chọn **Lá {index+1}: {chosen['name']}** — *{chosen['orientation']}*\n"
-            f"{chosen['meaning']}"
+            f"Bạn đã chọn **Lá {index+1}: {chosen['name']}** — *{chosen['orientation']}*\n\n"
+            f"{reading}"
         )
         desc_parts.append("2 lá còn lại: " + " | ".join(others))
 
@@ -81,7 +116,7 @@ class PickThreeView(discord.ui.View):
             description="\n\n".join(desc_parts),
             color=0x9D4EDD,
         )
-        await interaction.response.edit_message(embed=embed, view=self)
+        await interaction.edit_original_response(embed=embed, view=self)
         self.stop()
 
     @discord.ui.button(label="🃏 Lá 1", style=discord.ButtonStyle.primary)
