@@ -149,6 +149,66 @@ def start_health_server() -> None:
     thread.start()
 
 
+def _build_smart_fallback(
+    card_title: str,
+    orientation: str,
+    base_meaning: str,
+    topic_label: str,
+    question: str,
+    direct_question_mode: bool,
+) -> str:
+    q = question.strip()
+    q_low = q.lower()
+    meaning_clean = base_meaning.rstrip(". ")
+
+    if not q:
+        return (
+            f"**Ý nghĩa ({orientation}):** {meaning_clean}.\n"
+            f"Gợi ý áp dụng cho **{topic_label}**: đối chiếu lá **{card_title}** với tình huống "
+            f"của bạn trong 7 ngày tới."
+        )
+
+    if any(
+        k in q_low
+        for k in (
+            "có không",
+            "có nên",
+            "được không",
+            "thành công không",
+            "may mắn không",
+            "đỗ không",
+            "qua không",
+        )
+    ):
+        if orientation == "Xuôi":
+            verdict = "Xu hướng nghiêng về **Có / Khả thi**, nhưng cần giữ nhịp."
+        else:
+            verdict = "Xu hướng nghiêng về **Chưa nên vội / Cần cân nhắc thêm**."
+        return (
+            f"{verdict} Với câu hỏi *\"{q}\"*, lá **{card_title} ({orientation})** cho thấy: "
+            f"{meaning_clean}. Nên kiểm tra lại điều kiện thực tế trước khi chốt."
+        )
+
+    if any(
+        k in q_low
+        for k in ("khi nào", "bao giờ", "ai sẽ", "đội nào", "bên nào", "chọn gì", "nên chọn")
+    ):
+        note = (
+            "Tarot không chốt cứng tên người/đội hay mốc giờ cố định, nhưng "
+            if direct_question_mode
+            else ""
+        )
+        return (
+            f"{note}qua lá **{card_title} ({orientation})**, trọng tâm nằm ở: {meaning_clean}. "
+            f"Hãy ưu tiên yếu tố nào đang có tín hiệu rõ và ít rủi ro nhất ở thời điểm hiện tại."
+        )
+
+    return (
+        f"Trả lời trực tiếp cho *\"{q}\"*: lá **{card_title} ({orientation})** phản ánh "
+        f"{meaning_clean}. Hành động nên làm ngay là chốt 1 bước nhỏ phù hợp với bối cảnh hiện tại."
+    )
+
+
 async def generate_reading_text(
     card: TarotCard,
     is_reversed: bool,
@@ -158,30 +218,21 @@ async def generate_reading_text(
 ) -> str:
     orientation = "Ngược" if is_reversed else "Xuôi"
     base_meaning = card.reversed if is_reversed else card.upright
-    q_display = question.strip() or "(Không đặt câu hỏi riêng)"
+    q_display = question.strip()
     card_title = f"{card.vi_name} ({card.name})" if card.vi_name != card.name else card.name
 
-    if gemini_client is not None:
-        if direct_question_mode:
-            prompt = (
-                "Bạn là người giải Tarot tinh tế, thẳng thắn, thực tế, không phán xét.\n"
-                f"Câu hỏi cụ thể của người chơi: {q_display}\n"
-                f"Lá bài được chọn: {card_title} ({orientation})\n"
-                f"Từ khóa/ý nghĩa gốc: {base_meaning}\n\n"
-                "Hãy trả lời trực diện câu hỏi của người chơi dựa trên lá bài này (~4-6 câu tiếng Việt), "
-                "nêu rõ xu hướng/ẩn ý (có thể gợi ý Có/Chưa/Cần cân nhắc nếu hợp ngữ cảnh nhưng không khẳng định mù quáng), "
-                "và kết thúc bằng 1 lời khuyên hành động cụ thể."
-            )
-        else:
-            prompt = (
-                "Bạn là người giải Tarot tinh tế, ngắn gọn, thực tế, không phán xét.\n"
-                f"Chủ đề: {topic_label}\n"
-                f"Câu hỏi người chơi: {q_display}\n"
-                f"Lá bài: {card_title} ({orientation})\n"
-                f"Từ khóa/ý nghĩa gốc: {base_meaning}\n\n"
-                "Hãy viết 1 đoạn giải nghĩa tiếng Việt (~4-6 câu) nối trực tiếp lá bài với câu hỏi, "
-                "kết thúc bằng 1 lời khuyên hành động nhỏ."
-            )
+    if gemini_client is not None and q_display:
+        prompt = (
+            "Bạn là người giải Tarot thẳng thắn, thực tế, không lan man.\n"
+            f"Chế độ: {'Trả lời trực tiếp câu hỏi' if direct_question_mode else f'Chủ đề {topic_label}'}\n"
+            f"Câu hỏi: {q_display}\n"
+            f"Lá bài: {card_title} ({orientation})\n"
+            f"Ý nghĩa gốc: {base_meaning}\n\n"
+            "Yêu cầu:\n"
+            "1. Câu đầu tiên trả lời thẳng vào câu hỏi (Có / Chưa / Nên cân nhắc / Xu hướng chính).\n"
+            "2. 2-3 câu tiếp theo giải thích vì sao lá bài này khớp với câu hỏi.\n"
+            "3. Kết thúc bằng 1 hành động cụ thể."
+        )
         try:
             resp = await gemini_client.aio.models.generate_content(
                 model="gemini-2.5-flash",
@@ -192,16 +243,13 @@ async def generate_reading_text(
         except Exception as exc:
             print(f"Gemini fallback ({type(exc).__name__}): {exc}")
 
-    if direct_question_mode:
-        return (
-            f"Trả lời cho câu hỏi *\"{q_display}\"* qua lá **{card_title} ({orientation})**: "
-            f"{base_meaning}. (Đang dùng chế độ dự phòng do chưa nhận phản hồi từ Gemini.)"
-        )
-
-    return (
-        f"**Ý nghĩa ({orientation}):** {base_meaning}\n"
-        f"Gợi ý áp dụng cho **{topic_label}**: đối chiếu lá **{card_title}** với tình huống "
-        f"của bạn trong 7 ngày tới."
+    return _build_smart_fallback(
+        card_title=card_title,
+        orientation=orientation,
+        base_meaning=base_meaning,
+        topic_label=topic_label,
+        question=q_display,
+        direct_question_mode=direct_question_mode,
     )
 
 
