@@ -70,15 +70,16 @@ bot = commands.Bot(command_prefix="!", intents=intents)
 
 def draw_pick_pool(k: int = 3):
     picked = random.sample(DECK, k=min(k, len(DECK)))
-    return [
-        {
+    pool = []
+    for c in picked:
+        rev = random.choice([False, True])
+        pool.append({
             "name": c["name"],
-            "is_reversed": rev := random.choice([False, True]),
+            "is_reversed": rev,
             "orientation": "Ngược" if rev else "Xuôi",
             "meaning": c["reversed"] if rev else c["upright"],
-        }
-        for c in picked
-    ]
+        })
+    return pool
 
 class PickThreeView(discord.ui.View):
     def __init__(self, author_id: int, pool: list, question: str | None = None):
