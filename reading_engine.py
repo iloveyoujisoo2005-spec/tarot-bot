@@ -1,246 +1,418 @@
 import asyncio
-import hashlib
+import json
+import os
+import random
 import re
-import time
-from typing import Any, Protocol, runtime_checkable
+import threading
+import unicodedata
+from dataclasses import dataclass
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from typing import Any
+
+import discord
+from discord.ext import commands
 
 try:
-    from google.genai import types as genai_types
-except Exception:  # pragma: no cover
-    genai_types = None
+    from google import genai
+except ImportError:  # pragma: no cover
+    genai = None
+
+from reading_engine import ReadingEngine
+
+DECK_PATH = "deck.json"
+CARDS_DIR = "cards"
+DISCORD_TOKEN = os.getenv("DISCORD_TOKEN", "").strip()
+GEMINI_API_KEY = os.getenv("GEMINI_API_KEY", "").strip()
+PORT = int(os.getenv("PORT", "10000"))
+
+TOPICS = {
+    "love": "Tình yêu",
+    "career": "Sự nghiệp",
+    "finance": "Tài chính",
+    "general": "Tổng quan",
+}
 
 
-@runtime_checkable
-class TarotCardLike(Protocol):
+@dataclass(frozen=True)
+class TarotCard:
     index: int
     name: str
     vi_name: str
     upright: str
     reversed: str
+    image: str | None
 
 
-PERSONA_SYSTEM_INSTRUCTION = (
-    "Bạn là người chơi Tarot đọc bài cho bạn bè: thực tế, tự nhiên, hơi có duyên, "
-    "không đọc sách giáo khoa, không dùng văn chữa lành sáo rỗng.\n"
-    "Quy tắc bắt buộc:\n"
-    "1. Nếu câu hỏi là đố mẹo, sự thật khách quan, khoa học, tin tức hoặc ngoài phạm vi Tarot "
-    "(ví dụ 'ai là người đặt chân lên mặt trời', 'tỷ số bao nhiêu'): nói thẳng bài không trả lời "
-    "được chuyện đó, có thể bẻ nhẹ theo tên/hình ảnh lá bài cho vui rồi nhắc lại giới hạn.\n"
-    "2. Nếu là câu hỏi có/không, nên/không, lựa chọn, tình cảm, công việc: chốt cảm nhận/xu hướng "
-    "ngay câu đầu, nối vào đúng bối cảnh câu hỏi, rồi nhắc 1 điểm dễ vấp.\n"
-    "3. Không lặp lại khung 'Nhìn trực diện vào...', 'Lý do lá rơi vào...', 'Hành động: làm 1 bước nhỏ kiểm chứng'.\n"
-    "4. Viết tiếng Việt tự nhiên, gọn 2–4 câu (khoảng 50–110 chữ)."
+def slugify_name(name: str) -> str:
+    normalized = unicodedata.normalize("NFKD", name)
+    ascii_only = normalized.encode("ascii", "ignore").decode("ascii").lower()
+    return re.sub(r"[^a-z0-9]+", "_", ascii_only).strip("_")
+
+
+def find_existing_file_case_insensitive(directory: str, target_filename: str) -> str | None:
+    if not os.path.isdir(directory):
+        return None
+    target_lower = target_filename.lower()
+    try:
+        for entry in os.listdir(directory):
+            if entry.lower() == target_lower:
+                full_path = os.path.join(directory, entry)
+                if os.path.isfile(full_path):
+                    return full_path
+    except OSError:
+        return None
+    return None
+
+
+def resolve_card_image(card_data: dict[str, Any], index: int, name: str) -> str | None:
+    explicit = card_data.get("image")
+    if isinstance(explicit, str) and explicit.strip():
+        candidate = explicit.strip()
+        if os.path.isfile(candidate):
+            return candidate
+        found = find_existing_file_case_insensitive(CARDS_DIR, os.path.basename(candidate))
+        if found:
+            return found
+
+    slug = slugify_name(name)
+    candidates = [
+        f"{index:02d}_{slug}.jpg",
+        f"{index:02d}_{slug}.png",
+        f"{index:02d}_{slug}.webp",
+        f"{slug}.jpg",
+        f"{slug}.png",
+    ]
+    for filename in candidates:
+        found = find_existing_file_case_insensitive(CARDS_DIR, filename)
+        if found:
+            return found
+    return None
+
+
+def load_deck(path: str = DECK_PATH) -> list[TarotCard]:
+    with open(path, "r", encoding="utf-8") as f:
+        raw = json.load(f)
+
+    if isinstance(raw, dict) and isinstance(raw.get("cards"), list):
+        items = raw["cards"]
+    elif isinstance(raw, list):
+        items = raw
+    else:
+        raise ValueError("deck.json phải là một list [...] hoặc object có khóa 'cards'.")
+
+    deck: list[TarotCard] = []
+    for idx, item in enumerate(items):
+        name = str(item.get("name", f"Card {idx}")).strip()
+        vi_name = str(item.get("vi") or name).strip()
+        upright = str(item.get("upright", "")).strip()
+        reversed_text = str(item.get("reversed", "")).strip()
+        image_path = resolve_card_image(item, idx, name)
+        deck.append(
+            TarotCard(
+                index=idx,
+                name=name,
+                vi_name=vi_name,
+                upright=upright,
+                reversed=reversed_text,
+                image=image_path,
+            )
+        )
+    return deck
+
+
+DECK: list[TarotCard] = load_deck()
+gemini_client = genai.Client(api_key=GEMINI_API_KEY) if (genai and GEMINI_API_KEY) else None
+
+if genai is None:
+    print("WARN: Chưa cài google-genai (genai is None).", flush=True)
+elif not GEMINI_API_KEY:
+    print("WARN: Thiếu GEMINI_API_KEY.", flush=True)
+else:
+    print("INFO: Đã khởi tạo gemini_client.", flush=True)
+
+reading_engine = ReadingEngine(
+    gemini_client=gemini_client,
+    model="gemini-3.5-flash-lite",
+    timeout_seconds=20.0,
+    max_concurrency=4,
+    cache_ttl_seconds=300.0,
 )
 
 
-class ReadingEngine:
+def start_health_server() -> None:
+    class HealthHandler(BaseHTTPRequestHandler):
+        def do_GET(self) -> None:
+            self.send_response(200)
+            self.send_header("Content-Type", "text/plain; charset=utf-8")
+            self.end_headers()
+            self.wfile.write(b"OK")
+
+        def log_message(self, format: str, *args: Any) -> None:
+            return
+
+    def _serve() -> None:
+        server = ThreadingHTTPServer(("0.0.0.0", PORT), HealthHandler)
+        print(f"Health server đang lắng nghe cổng {PORT}.", flush=True)
+        server.serve_forever()
+
+    thread = threading.Thread(target=_serve, daemon=True)
+    thread.start()
+
+
+class QuestionModal(discord.ui.Modal, title="Đặt câu hỏi cho lượt Tarot"):
+    question_input = discord.ui.TextInput(
+        label="Câu hỏi của bạn (có thể để trống)",
+        placeholder="Ví dụ: Mình có nên nhận lời đề nghị này không?",
+        required=False,
+        max_length=300,
+    )
+
+    def __init__(self, topic_key: str, owner_id: int) -> None:
+        super().__init__()
+        self.topic_key = topic_key
+        self.owner_id = owner_id
+
+    async def on_submit(self, interaction: discord.Interaction) -> None:
+        if interaction.user.id != self.owner_id:
+            await interaction.response.send_message("Lượt này không thuộc về bạn.", ephemeral=True)
+            return
+
+        if len(DECK) < 3:
+            await interaction.response.send_message(
+                "Bộ bài trong `deck.json` cần ít nhất 3 lá để trải bài.",
+                ephemeral=True,
+            )
+            return
+
+        question = self.question_input.value.strip()
+        drawn = [
+            (card, random.choice([False, True]))
+            for card in random.sample(DECK, 3)
+        ]
+
+        topic_label = TOPICS[self.topic_key]
+        q_display = question if question else "(Không đặt câu hỏi riêng)"
+        view = PickCardView(
+            owner_id=self.owner_id,
+            topic_key=self.topic_key,
+            question=question,
+            drawn=drawn,
+            direct_question_mode=False,
+        )
+
+        await interaction.response.send_message(
+            f"Chủ đề: **{topic_label}**\n"
+            f"Câu hỏi: *{q_display}*\n"
+            "Mình đã trải 3 lá bài úp. Hãy chọn **1 trong 3 lá** bên dưới:",
+            view=view,
+        )
+
+
+class PickCardView(discord.ui.View):
     def __init__(
         self,
-        gemini_client: Any = None,
-        model: str = "gemini-2.5-flash",
-        timeout_seconds: float = 20.0,
-        max_concurrency: int = 4,
-        cache_ttl_seconds: float = 300.0,
-        cache_max_size: int = 256,
-    ) -> None:
-        self.gemini_client = gemini_client
-        self.model = model
-        self.timeout_seconds = timeout_seconds
-        self._semaphore = asyncio.Semaphore(max(1, max_concurrency))
-        self._cache_ttl = max(0.0, cache_ttl_seconds)
-        self._cache_max_size = max(16, cache_max_size)
-        self._cache: dict[tuple[int, bool, bool, str, str], tuple[float, str]] = {}
-
-    @staticmethod
-    def normalize_question(question: str) -> str:
-        return re.sub(r"\s+", " ", question or "").strip()
-
-    @staticmethod
-    def _pick_variant(variants: list[str], seed_text: str) -> str:
-        digest = hashlib.md5(seed_text.encode("utf-8")).hexdigest()
-        return variants[int(digest[:8], 16) % len(variants)]
-
-    @staticmethod
-    def is_trivia_or_factual(question: str) -> bool:
-        q = (question or "").lower().strip()
-        if not q:
-            return False
-        patterns = (
-            r"\bai là\b",
-            r"\bông nào\b",
-            r"\bbà nào\b",
-            r"\bnước nào\b",
-            r"\bthủ đô\b",
-            r"\bmấy giờ\b",
-            r"\bbao nhiêu độ\b",
-            r"\bđặt chân lên\b",
-            r"\bchứng minh\b",
-            r"\bcông thức\b",
-            r"\btỷ số\b",
-        )
-        return any(re.search(p, q) for p in patterns)
-
-    @staticmethod
-    def classify_question(question: str) -> str:
-        q_low = (question or "").lower()
-        if ReadingEngine.is_trivia_or_factual(q_low):
-            return "factual_or_trivia"
-        if re.search(r"\b(hay|hoặc)\b.*\b(chọn|giữa)\b|\bgiữa\b.+\bvà\b", q_low):
-            return "choice"
-        if re.search(r"\b(có nên|nên|được không|ổn không|may mắn|thành công|đỗ|qua)\b", q_low):
-            return "yes_no_decision"
-        if re.search(r"\b(ai|đội nào|bên nào|thắng|vô địch)\b", q_low):
-            return "who_winner"
-        if re.search(r"\b(khi nào|bao giờ|ngày nào)\b", q_low):
-            return "when"
-        return "open"
-
-    @classmethod
-    def build_smart_fallback(
-        cls,
-        card_title: str,
-        card_name: str,
-        orientation: str,
-        base_meaning: str,
-        topic_label: str,
+        owner_id: int,
+        topic_key: str,
         question: str,
-        direct_question_mode: bool,
-    ) -> str:
-        q = cls.normalize_question(question)
-        meaning_clean = (base_meaning or "").rstrip(". ")
-        seed = f"{card_title}|{orientation}|{q}|{topic_label}"
-
-        if q and cls.is_trivia_or_factual(q):
-            return cls._pick_variant(
-                [
-                    f"Câu này thì chịu, bài không trả lời đố mẹo hay sự thật ngoài đời được. Lật ra **{card_title} ({orientation})** chỉ thấy hợp kiểu chơi chữ thôi, còn muốn hỏi thật thì đổi sang chuyện bạn đang cân nhắc.",
-                    f"Hỏi mấy câu kiểu này thì Tarot bó tay thật. **{card_title} ({orientation})** không kiểm chứng được dữ kiện, chỉ hợp soi xem lúc này bạn đang tò mò hay đang đổi gió.",
-                ],
-                seed,
-            )
-
-        if not q:
-            return (
-                f"Nhịp **{topic_label}** đang nghiêng về kiểu: {meaning_clean} "
-                f"(**{card_title} - {orientation}**). Cứ giữ đúng phần hợp với mình nhất rồi làm."
-            )
-
-        q_type = cls.classify_question(q)
-        if q_type == "yes_no_decision":
-            if orientation == "Xuôi":
-                return (
-                    f"Nghiêng về làm được, nhưng giữ nhịp vừa phải thôi. "
-                    f"**{card_title} (Xuôi)** thiên về {meaning_clean}, đừng ôm đồm quá tay."
-                )
-            return (
-                f"Chưa nên chốt vội. **{card_title} (Ngược)** báo dễ có chỗ lệch nhịp hoặc chưa rõ ràng, "
-                f"ngó thêm một bước rồi hẵng quyết."
-            )
-
-        if q_type == "choice":
-            if orientation == "Xuôi":
-                return (
-                    f"Hợp nghiêng về vế nào rõ ràng, ít rườm rà và giữ được lâu hơn. "
-                    f"**{card_title} (Xuôi)** gợi ý {meaning_clean}."
-                )
-            return (
-                f"Chưa vội chọn ngay vì đang có điểm mù hoặc kỳ vọng hơi lệch. "
-                f"**{card_title} (Ngược)** nhắc rà lại phần {meaning_clean} trước."
-            )
-
-        return (
-            f"Với chuyện này, **{card_title} ({orientation})** kéo chú ý về phía {meaning_clean}. "
-            f"Đừng vội tin tuyệt đối, cứ đối chiếu với thực tế của bạn."
-        )
-
-    def _get_cached(self, key: tuple[int, bool, bool, str, str]) -> str | None:
-        if self._cache_ttl <= 0:
-            return None
-        entry = self._cache.get(key)
-        if not entry:
-            return None
-        expires_at, value = entry
-        if time.monotonic() >= expires_at:
-            self._cache.pop(key, None)
-            return None
-        return value
-
-    def _set_cached(self, key: tuple[int, bool, bool, str, str], value: str) -> None:
-        if self._cache_ttl <= 0:
-            return
-        if len(self._cache) >= self._cache_max_size:
-            oldest_key = next(iter(self._cache))
-            self._cache.pop(oldest_key, None)
-        self._cache[key] = (time.monotonic() + self._cache_ttl, value)
-
-    async def generate_reading_text(
-        self,
-        card: TarotCardLike,
-        is_reversed: bool,
-        topic_label: str,
-        question: str,
+        drawn: list[tuple[TarotCard, bool]],
         direct_question_mode: bool = False,
-    ) -> str:
+    ) -> None:
+        super().__init__(timeout=180)
+        self.owner_id = owner_id
+        self.topic_key = topic_key
+        self.question = question
+        self.drawn = drawn
+        self.direct_question_mode = direct_question_mode
+        self.picked = False
+
+    async def _pick(self, interaction: discord.Interaction, slot: int) -> None:
+        if interaction.user.id != self.owner_id:
+            await interaction.response.send_message("Bạn chỉ có thể chọn ở lượt của mình.", ephemeral=True)
+            return
+        if self.picked:
+            await interaction.response.send_message("Bạn đã chọn lá ở lượt này rồi.", ephemeral=True)
+            return
+
+        self.picked = True
+        for child in self.children:
+            if isinstance(child, discord.ui.Button):
+                child.disabled = True
+
+        card, is_reversed = self.drawn[slot]
+        topic_label = TOPICS.get(self.topic_key, "Câu hỏi riêng")
         orientation = "Ngược" if is_reversed else "Xuôi"
-        base_meaning = card.reversed if is_reversed else card.upright
-        q_display = self.normalize_question(question)
         card_title = f"{card.vi_name} ({card.name})" if card.vi_name != card.name else card.name
 
-        cache_key = (
-            card.index,
-            is_reversed,
-            direct_question_mode,
-            topic_label,
-            q_display.lower(),
+        await interaction.response.edit_message(
+            content=f"Bạn đã chọn **Lá {slot + 1}**.",
+            view=self,
         )
-        cached = self._get_cached(cache_key)
-        if cached is not None:
-            return cached
 
-        if self.gemini_client is not None:
-            q_type = self.classify_question(q_display) if q_display else "topic_only"
-            prompt = (
-                f"Người hỏi: \"{q_display}\"\n" if q_display else ""
-            ) + (
-                f"Chế độ: {'Hỏi trực tiếp' if direct_question_mode else f'Chủ đề {topic_label}'}\n"
-                f"Dạng câu hỏi: {q_type}\n"
-                f"Lá bài vừa lật: {card_title} ({orientation})\n"
-                f"Gợi ý nghĩa lá: {base_meaning}\n\n"
-                "Trả lời đúng giọng người chơi Tarot đọc cho bạn bè như đã dặn."
+        embed = discord.Embed(
+            title=f"{card_title} — {orientation}",
+            description=(
+                f"Câu hỏi: *{self.question}*"
+                if self.direct_question_mode
+                else f"Chủ đề: **{topic_label}**"
+            ),
+            color=discord.Color.purple(),
+        )
+
+        if card.image and os.path.isfile(card.image):
+            ext = os.path.splitext(card.image)[1].lower() or ".jpg"
+            attach_name = f"card{ext}"
+            file_arg = discord.File(card.image, filename=attach_name)
+            embed.set_image(url=f"attachment://{attach_name}")
+            await interaction.followup.send(embed=embed, file=file_arg)
+        else:
+            embed.add_field(
+                name="Ảnh",
+                value="Chưa tìm thấy file ảnh tương ứng trong `cards/`.",
+                inline=False,
+            )
+            await interaction.followup.send(embed=embed)
+
+        try:
+            reading = await reading_engine.generate_reading_text(
+                card,
+                is_reversed,
+                topic_label,
+                self.question,
+                direct_question_mode=self.direct_question_mode,
+            )
+        except Exception as exc:
+            print(f"Reading error ({type(exc).__name__}): {exc!r}", flush=True)
+            base_meaning = card.reversed if is_reversed else card.upright
+            reading = reading_engine.build_smart_fallback(
+                card_title=card_title,
+                card_name=card.name,
+                orientation=orientation,
+                base_meaning=base_meaning,
+                topic_label=topic_label,
+                question=self.question,
+                direct_question_mode=self.direct_question_mode,
             )
 
-            config = None
-            if genai_types is not None:
-                config = genai_types.GenerateContentConfig(
-                    system_instruction=PERSONA_SYSTEM_INSTRUCTION,
-                    temperature=0.7,
-                    max_output_tokens=260,
-                )
-
-            try:
-                async with self._semaphore:
-                    kwargs: dict[str, Any] = {"model": self.model, "contents": prompt}
-                    if config is not None:
-                        kwargs["config"] = config
-                    resp = await asyncio.wait_for(
-                        self.gemini_client.aio.models.generate_content(**kwargs),
-                        timeout=self.timeout_seconds,
-                    )
-                text = getattr(resp, "text", None)
-                if isinstance(text, str) and text.strip():
-                    result = text.strip()
-                    self._set_cached(cache_key, result)
-                    return result
-                print("Gemini fallback (EmptyResponse): resp.text trống.", flush=True)
-            except Exception as exc:
-                print(f"Gemini fallback ({type(exc).__name__}): {exc!r}", flush=True)
-
-        return self.build_smart_fallback(
-            card_title=card_title,
-            card_name=card.name,
-            orientation=orientation,
-            base_meaning=base_meaning,
-            topic_label=topic_label,
-            question=q_display,
-            direct_question_mode=direct_question_mode,
+        q_part = f"**Câu hỏi:** {self.question}\n" if self.question else ""
+        await interaction.followup.send(
+            f"🔮 **Thông điệp dành cho bạn**\n{q_part}{reading}"
         )
+
+    @discord.ui.button(label="Lá 1", style=discord.ButtonStyle.primary)
+    async def pick_1(self, interaction: discord.Interaction, button: discord.ui.Button) -> None:
+        await self._pick(interaction, 0)
+
+    @discord.ui.button(label="Lá 2", style=discord.ButtonStyle.primary)
+    async def pick_2(self, interaction: discord.Interaction, button: discord.ui.Button) -> None:
+        await self._pick(interaction, 1)
+
+    @discord.ui.button(label="Lá 3", style=discord.ButtonStyle.primary)
+    async def pick_3(self, interaction: discord.Interaction, button: discord.ui.Button) -> None:
+        await self._pick(interaction, 2)
+
+
+class TopicView(discord.ui.View):
+    def __init__(self, owner_id: int) -> None:
+        super().__init__(timeout=180)
+        self.owner_id = owner_id
+
+    async def _open_modal(self, interaction: discord.Interaction, topic_key: str) -> None:
+        if interaction.user.id != self.owner_id:
+            await interaction.response.send_message("Hãy gõ `tarot` để mở lượt của riêng bạn.", ephemeral=True)
+            return
+        await interaction.response.send_modal(QuestionModal(topic_key=topic_key, owner_id=self.owner_id))
+
+    @discord.ui.button(label="❤️ Tình yêu", style=discord.ButtonStyle.secondary)
+    async def love(self, interaction: discord.Interaction, button: discord.ui.Button) -> None:
+        await self._open_modal(interaction, "love")
+
+    @discord.ui.button(label="💼 Sự nghiệp", style=discord.ButtonStyle.secondary)
+    async def career(self, interaction: discord.Interaction, button: discord.ui.Button) -> None:
+        await self._open_modal(interaction, "career")
+
+    @discord.ui.button(label="💰 Tài chính", style=discord.ButtonStyle.secondary)
+    async def finance(self, interaction: discord.Interaction, button: discord.ui.Button) -> None:
+        await self._open_modal(interaction, "finance")
+
+    @discord.ui.button(label="✨ Tổng quan", style=discord.ButtonStyle.secondary)
+    async def general(self, interaction: discord.Interaction, button: discord.ui.Button) -> None:
+        await self._open_modal(interaction, "general")
+
+
+def parse_tarot_message(content: str) -> tuple[str, str] | None:
+    text = content.strip()
+    lower = text.lower()
+    if lower == "tarot":
+        return ("topic", "")
+
+    match = re.match(r"^tarot(?:\s+h[ỏo]i)?\s+(.+)$", text, flags=re.IGNORECASE | re.DOTALL)
+    if match:
+        question = re.sub(r"\s+", " ", match.group(1)).strip()
+        if question:
+            return ("question", question)
+    return None
+
+
+class TarotBot(commands.Bot):
+    def __init__(self) -> None:
+        intents = discord.Intents.default()
+        intents.message_content = True
+        super().__init__(command_prefix="!", intents=intents)
+
+    async def on_message(self, message: discord.Message) -> None:
+        if message.author.bot:
+            return
+
+        parsed = parse_tarot_message(message.content)
+        if parsed is not None:
+            mode, question = parsed
+            if mode == "topic":
+                await message.reply(
+                    "Hôm nay bạn muốn xem Tarot về chủ đề nào?",
+                    view=TopicView(owner_id=message.author.id),
+                    mention_author=False,
+                )
+                return
+
+            if len(DECK) < 3:
+                await message.reply(
+                    "Bộ bài trong `deck.json` cần ít nhất 3 lá để trải bài.",
+                    mention_author=False,
+                )
+                return
+
+            drawn = [
+                (card, random.choice([False, True]))
+                for card in random.sample(DECK, 3)
+            ]
+            view = PickCardView(
+                owner_id=message.author.id,
+                topic_key="general",
+                question=question,
+                drawn=drawn,
+                direct_question_mode=True,
+            )
+            await message.reply(
+                f"Câu hỏi của bạn: *{question}*\n"
+                "Mình đã trải 3 lá bài úp. Hãy chọn **1 lá** để nhận câu trả lời:",
+                view=view,
+                mention_author=False,
+            )
+            return
+
+        await self.process_commands(message)
+
+
+bot = TarotBot()
+
+
+def main() -> None:
+    if not DISCORD_TOKEN:
+        raise RuntimeError("Thiếu biến môi trường DISCORD_TOKEN.")
+    start_health_server()
+    print(f"Đã tải {len(DECK)} lá từ {DECK_PATH}.", flush=True)
+    bot.run(DISCORD_TOKEN)
+
+
+if __name__ == "__main__":
+    main()
