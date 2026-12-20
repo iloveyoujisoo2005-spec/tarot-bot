@@ -39,6 +39,11 @@ BESTIE_SYSTEM_INSTRUCTION = (
     "cuối cùng hỏi lại 1 câu ngắn để rủ rê tán tiếp."
 )
 
+MODEL_CANDIDATES = (
+    "gemini-2.5-flash",
+    "gemini-2.5-flash-lite",
+)
+
 async def generate_tarot_reply(question: str | None, card: dict, user_name: str = "bạn") -> str:
     q_text = (question or "vận trình hôm nay").strip()
     if not ai_client:
@@ -56,7 +61,7 @@ async def generate_tarot_reply(question: str | None, card: dict, user_name: str 
     )
 
     last_err = "unknown"
-    for model_name in ("gemini-2.5-flash", "gemini-2.0-flash"):
+    for model_name in MODEL_CANDIDATES:
         try:
             res = await asyncio.to_thread(
                 ai_client.models.generate_content,
