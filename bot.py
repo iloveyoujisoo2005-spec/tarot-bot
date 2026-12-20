@@ -272,13 +272,27 @@ class PickCardView(discord.ui.View):
             )
             await interaction.followup.send(embed=embed)
 
-        reading = await reading_engine.generate_reading_text(
-            card,
-            is_reversed,
-            topic_label,
-            self.question,
-            direct_question_mode=self.direct_question_mode,
-        )
+        try:
+            reading = await reading_engine.generate_reading_text(
+                card,
+                is_reversed,
+                topic_label,
+                self.question,
+                direct_question_mode=self.direct_question_mode,
+            )
+        except Exception as exc:
+            print(f"Reading error ({type(exc).__name__}): {exc!r}")
+            base_meaning = card.reversed if is_reversed else card.upright
+            reading = reading_engine.build_smart_fallback(
+                card_title=card_title,
+                card_name=card.name,
+                orientation=orientation,
+                base_meaning=base_meaning,
+                topic_label=topic_label,
+                question=self.question,
+                direct_question_mode=self.direct_question_mode,
+            )
+
         q_part = f"**Câu hỏi:** {self.question}\n" if self.question else ""
         await interaction.followup.send(
             f"🔮 **Thông điệp dành cho bạn**\n{q_part}{reading}"
