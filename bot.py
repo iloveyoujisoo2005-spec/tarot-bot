@@ -1,9 +1,27 @@
 import json
 import os
 import random
+import threading
+from http.server import BaseHTTPRequestHandler, HTTPServer
 import discord
 from discord.ext import commands
 
+# --- Phần giữ cổng HTTP cho Render Free (Web Service) ---
+class HealthHandler(BaseHTTPRequestHandler):
+    def do_GET(self):
+        self.send_response(200)
+        self.end_headers()
+        self.wfile.write(b"Tarot Bot is running!")
+
+    def log_message(self, format, *args):
+        return  # Tắt log HTTP cho gọn
+
+def run_health_server():
+    port = int(os.environ.get("PORT", 10000))
+    server = HTTPServer(("0.0.0.0", port), HealthHandler)
+    server.serve_forever()
+
+# --- Phần Bot Discord ---
 with open("deck.json", "r", encoding="utf-8") as f:
     DECK = json.load(f)
 
@@ -57,5 +75,8 @@ async def on_message(message):
     await bot.process_commands(message)
 
 if __name__ == "__main__":
+    # Chạy HTTP server ở luồng phụ để Render không báo lỗi port
+    threading.Thread(target=run_health_server, daemon=True).start()
+
     token = os.environ["DISCORD_TOKEN"]
     bot.run(token)
