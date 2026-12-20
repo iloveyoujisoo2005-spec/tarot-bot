@@ -32,8 +32,7 @@ ai_client = genai.Client(api_key=GEMINI_KEY) if GEMINI_KEY else None
 async def generate_tarot_reply(question: str | None, card: dict) -> str:
     q_text = (question or "vận trình hôm nay").strip()
     if not ai_client:
-        print("[WARN] GEMINI_API_KEY chưa được cấu hình trên Render.")
-        return f"Chưa nối được AI nên mình đọc tạm: {card['meaning']}"
+        return f"AI lỗi (thiếu GEMINI_API_KEY). Đọc tạm: {card['meaning']}"
 
     prompt = (
         "Bạn là một người xem Tarot trên Discord nói chuyện tự nhiên như bạn thân, "
@@ -48,6 +47,7 @@ async def generate_tarot_reply(question: str | None, card: dict) -> str:
         "- Đừng lặp lại nguyên văn câu 'Ý nghĩa gốc'."
     )
 
+    last_err = "unknown"
     for model_name in ("gemini-2.5-flash", "gemini-2.0-flash"):
         try:
             res = await asyncio.to_thread(
@@ -58,10 +58,13 @@ async def generate_tarot_reply(question: str | None, card: dict) -> str:
             text = (res.text or "").strip()
             if text:
                 return text
+            last_err = f"{model_name}: empty response"
         except Exception as e:
-            print(f"[GEMINI ERR - {model_name}]: {e}")
+            err_msg = str(e)
+            print(f"[GEMINI ERR - {model_name}]: {err_msg}")
+            last_err = f"{model_name}: {err_msg}"
 
-    return f"Hôm nay vía AI hơi lag nên đọc tạm nhé: {card['meaning']}"
+    return f"AI lỗi ({last_err[:160]}). Đọc tạm: {card['meaning']}"
 
 # --- Discord Bot ---
 intents = discord.Intents.default()
