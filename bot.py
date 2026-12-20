@@ -1,22 +1,24 @@
+import json
 import os
 import random
+import re
+import unicodedata
 from dataclasses import dataclass
-from telegram import (
-    InlineKeyboardButton,
-    InlineKeyboardMarkup,
-    Update,
-)
-from telegram.ext import (
-    Application,
-    CallbackQueryHandler,
-    CommandHandler,
-    ContextTypes,
-    MessageHandler,
-    filters,
-)
+from typing import Any
 
-BOT_TOKEN = os.getenv("TELEGRAM_BOT_TOKEN", "YOUR_BOT_TOKEN_HERE")
+import discord
+from discord import app_commands
+from discord.ext import commands
+
+try:
+    from google import genai
+except ImportError:  # pragma: no cover
+    genai = None
+
+DECK_PATH = "deck.json"
 CARDS_DIR = "cards"
+DISCORD_TOKEN = os.getenv("DISCORD_TOKEN", "")
+GEMINI_API_KEY = os.getenv("GEMINI_API_KEY", "")
 
 TOPICS = {
     "love": "Tình yêu",
@@ -28,190 +30,293 @@ TOPICS = {
 
 @dataclass(frozen=True)
 class TarotCard:
-    card_id: str
+    index: int
     name: str
-    image: str
-    meaning_general: str
-    meaning_love: str
-    meaning_career: str
-    meaning_finance: str
+    upright: str
+    reversed: str
+    image: str | None
 
 
-# Mẫu bộ bài (bạn mở rộng đủ 76 lá + ảnh tương ứng trong thư mục cards/)
-DECK: list[TarotCard] = [
-    TarotCard(
-        card_id="fool",
-        name="The Fool (0)",
-        image="00_the_fool.jpg",
-        meaning_general="Khởi đầu mới, dám bước ra khỏi vùng an toàn nhưng cần giữ sự tỉnh táo.",
-        meaning_love="Mở lòng cho mối quan hệ mới hoặc làm mới cảm xúc, tránh vội vàng phán xét.",
-        meaning_career="Cơ hội thử sức ở vai trò/dự án lạ; hãy học nhanh và ghi chép rõ ràng.",
-        meaning_finance="Cẩn trọng chi tiêu bốc đồng; nên thử nghiệm với ngân sách nhỏ.",
-    ),
-    TarotCard(
-        card_id="magician",
-        name="The Magician (I)",
-        image="01_the_magician.jpg",
-        meaning_general="Bạn đã có đủ công cụ và kỹ năng; trọng tâm là hành động có chủ đích.",
-        meaning_love="Chủ động giao tiếp, sự thu hút rõ ràng và chân thành sẽ tạo bước ngoặt.",
-        meaning_career="Thời điểm tốt để đàm phán, thuyết trình hoặc ra mắt ý tưởng cá nhân.",
-        meaning_finance="Tận dụng kỹ năng phụ/nguồn lực sẵn có để tăng thu nhập.",
-    ),
-    TarotCard(
-        card_id="high_priestess",
-        name="The High Priestess (II)",
-        image="02_the_high_priestess.jpg",
-        meaning_general="Trực giác mạnh, chưa nên công bố hết kế hoạch khi chưa đủ dữ kiện.",
-        meaning_love="Cảm xúc ngầm nhiều hơn lời nói; quan sát hành động trước khi quyết định.",
-        meaning_career="Nên nghiên cứu sâu, kiểm tra kỹ hợp đồng/con số trước khi ký.",
-        meaning_finance="Giữ tiền mặt, tránh đầu tư theo tin đồn.",
-    ),
-]
+def slugify_name(name: str) -> str:
+    normalized = unicodedata.normalize("NFKD", name)
+    ascii_only = normalized.encode("ascii", "ignore").decode("ascii").lower()
+    return re.sub(r"[^a-z0-9]+", "_", ascii_only).strip("_")
 
 
-def build_topic_keyboard() -> InlineKeyboardMarkup:
-    rows = [
-        [
-            InlineKeyboardButton("❤️ Tình yêu", callback_data="topic:love"),
-            InlineKeyboardButton("💼 Sự nghiệp", callback_data="topic:career"),
-        ],
-        [
-            InlineKeyboardButton("💰 Tài chính", callback_data="topic:finance"),
-            InlineKeyboardButton("✨ Tổng quan", callback_data="topic:general"),
-        ],
+def resolve_card_image(card_data: dict[str, Any], index: int, name: str) -> str | None:
+    explicit = card_data.get("image")
+    if isinstance(explicit, str) and explicit.strip():
+        candidate = explicit.strip()
+        if os.path.exists(candidate):
+            return candidate
+        in_cards = os.path.join(CARDS_DIR, candidate)
+        if os.path.exists(in_cards):
+            return in_cards
+
+    slug = slugify_name(name)
+    candidates = [
+        f"{index:02d}_{slug}.jpg",
+        f"{index:02d}_{slug}.png",
+        f"{index:02d}_{slug}.webp",
+        f"{slug}.jpg",
+        f"{slug}.png",
     ]
-    return InlineKeyboardMarkup(rows)
+    for filename in candidates:
+        path = os.path.join(CARDS_DIR, filename)
+        if os.path.exists(path):
+            return path
+    return None
 
 
-def build_pick_keyboard(drawn_cards: list[TarotCard]) -> InlineKeyboardMarkup:
-    buttons = [
-        InlineKeyboardButton(f"Lá {idx + 1}", callback_data=f"pick:{idx}")
-        for idx in range(len(drawn_cards))
-    ]
-    return InlineKeyboardMarkup([buttons])
+def load_deck(path: str = DECK_PATH) -> list[TarotCard]:
+    with open(path, "r", encoding="utf-8") as f:
+        raw = json.load(f)
 
-
-def get_card_meaning(card: TarotCard, topic_key: str) -> str:
-    mapping = {
-        "love": card.meaning_love,
-        "career": card.meaning_career,
-        "finance": card.meaning_finance,
-        "general": card.meaning_general,
-    }
-    return mapping.get(topic_key, card.meaning_general)
-
-
-async def start(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
-    context.user_data.clear()
-    context.user_data["step"] = "choose_topic"
-    await update.message.reply_text(
-        "Chào bạn, hôm nay bạn muốn xem Tarot về chủ đề nào?",
-        reply_markup=build_topic_keyboard(),
-    )
-
-
-async def handle_topic_callback(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
-    query = update.callback_query
-    await query.answer()
-
-    topic_key = query.data.split(":", 1)[1]
-    topic_label = TOPICS.get(topic_key, "Tổng quan")
-
-    context.user_data["topic_key"] = topic_key
-    context.user_data["topic_label"] = topic_label
-    context.user_data["step"] = "wait_question"
-
-    await query.edit_message_text(
-        f"Bạn đã chọn chủ đề: **{topic_label}**.\n"
-        "Hãy gửi câu hỏi cụ thể bạn đang băn khoăn (hoặc gõ `bỏ qua` để rút bài ngay).",
-        parse_mode="Markdown",
-    )
-
-
-async def handle_question_message(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
-    if context.user_data.get("step") != "wait_question":
-        await update.message.reply_text("Gõ /start để bắt đầu một lượt xem Tarot mới nhé.")
-        return
-
-    text = (update.message.text or "").strip()
-    question = "" if text.lower() in {"bỏ qua", "bo qua", "skip"} else text
-    context.user_data["question"] = question
-
-    # Rút ngẫu nhiên 3 lá không trùng trong bộ bài
-    sample_size = min(3, len(DECK))
-    drawn = random.sample(DECK, sample_size)
-    context.user_data["drawn_ids"] = [c.card_id for c in drawn]
-    context.user_data["step"] = "pick_card"
-
-    q_display = question if question else "(Không đặt câu hỏi riêng)"
-    await update.message.reply_text(
-        f"Chủ đề: {context.user_data['topic_label']}\n"
-        f"Câu hỏi: {q_display}\n\n"
-        "Mình đã trải 3 lá bài úp. Hãy chọn **1 trong 3 lá** bên dưới:",
-        parse_mode="Markdown",
-        reply_markup=build_pick_keyboard(drawn),
-    )
-
-
-async def handle_pick_callback(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
-    query = update.callback_query
-    await query.answer()
-
-    if context.user_data.get("step") != "pick_card":
-        await query.edit_message_text("Phiên này đã kết thúc. Gõ /start để rút lượt mới.")
-        return
-
-    idx = int(query.data.split(":", 1)[1])
-    drawn_ids = context.user_data.get("drawn_ids", [])
-    if idx < 0 or idx >= len(drawn_ids):
-        return
-
-    card_map = {c.card_id: c for c in DECK}
-    chosen_card = card_map[drawn_ids[idx]]
-
-    topic_key = context.user_data.get("topic_key", "general")
-    topic_label = context.user_data.get("topic_label", "Tổng quan")
-    question = context.user_data.get("question", "")
-    meaning = get_card_meaning(chosen_card, topic_key)
-
-    image_path = os.path.join(CARDS_DIR, chosen_card.image)
-    caption = f"Lá bạn chọn: **{chosen_card.name}** ({topic_label})"
-
-    await query.edit_message_text(f"Bạn đã chọn **Lá {idx + 1}**.", parse_mode="Markdown")
-
-    # 1. Gửi hình ảnh lá bài
-    if os.path.exists(image_path):
-        with open(image_path, "rb") as img:
-            await query.message.reply_photo(photo=img, caption=caption, parse_mode="Markdown")
+    if isinstance(raw, dict) and isinstance(raw.get("cards"), list):
+        items = raw["cards"]
+    elif isinstance(raw, list):
+        items = raw
     else:
-        await query.message.reply_text(f"{caption}\n(Thiếu file ảnh: {image_path})", parse_mode="Markdown")
+        raise ValueError("deck.json phải là một list [...] hoặc object có khóa 'cards'.")
 
-    # 2. Gửi tin nhắn tiếp theo liên quan đến thông điệp và câu hỏi
-    q_line = f"Câu hỏi của bạn: *{question}*\n\n" if question else ""
-    message_text = (
-        f"🔮 **Thông điệp dành cho bạn**\n"
-        f"{q_line}"
-        f"{meaning}\n\n"
-        f"Gợi ý bước tiếp theo: hãy đối chiếu lá **{chosen_card.name}** với tình huống thực tế trong 7 ngày tới. "
-        f"Muốn xem tiếp, gõ /start."
+    deck: list[TarotCard] = []
+    for idx, item in enumerate(items):
+        name = str(item.get("name", f"Card {idx}")).strip()
+        upright = str(item.get("upright", "")).strip()
+        reversed_text = str(item.get("reversed", "")).strip()
+        image_path = resolve_card_image(item, idx, name)
+        deck.append(
+            TarotCard(
+                index=idx,
+                name=name,
+                upright=upright,
+                reversed=reversed_text,
+                image=image_path,
+            )
+        )
+    return deck
+
+
+DECK: list[TarotCard] = load_deck()
+gemini_client = genai.Client(api_key=GEMINI_API_KEY) if (genai and GEMINI_API_KEY) else None
+
+
+def generate_reading_text(
+    card: TarotCard,
+    is_reversed: bool,
+    topic_label: str,
+    question: str,
+) -> str:
+    orientation = "Ngược" if is_reversed else "Xuôi"
+    base_meaning = card.reversed if is_reversed else card.upright
+    q_display = question.strip() or "(Không đặt câu hỏi riêng)"
+
+    if gemini_client is not None:
+        prompt = (
+            "Bạn là người giải Tarot tinh tế, ngắn gọn, thực tế, không phán xét.\n"
+            f"Chủ đề: {topic_label}\n"
+            f"Câu hỏi người chơi: {q_display}\n"
+            f"Lá bài: {card.name} ({orientation})\n"
+            f"Từ khóa/ý nghĩa gốc: {base_meaning}\n\n"
+            "Hãy viết 1 đoạn giải nghĩa tiếng Việt (~4-6 câu) nối trực tiếp lá bài với câu hỏi, "
+            "kết thúc bằng 1 lời khuyên hành động nhỏ."
+        )
+        try:
+            resp = gemini_client.models.generate_content(
+                model="gemini-2.5-flash",
+                contents=prompt,
+            )
+            if resp.text and resp.text.strip():
+                return resp.text.strip()
+        except Exception as exc:
+            print(f"Gemini fallback: {exc}")
+
+    return (
+        f"**Ý nghĩa ({orientation}):** {base_meaning}\n"
+        f"Gợi ý áp dụng cho **{topic_label}**: đối chiếu lá **{card.name}** với tình huống "
+        f"của bạn trong 7 ngày tới."
     )
-    await query.message.reply_text(message_text, parse_mode="Markdown")
 
-    context.user_data["step"] = "done"
+
+class QuestionModal(discord.ui.Modal, title="Đặt câu hỏi cho lượt Tarot"):
+    question_input = discord.ui.TextInput(
+        label="Câu hỏi của bạn (có thể để trống)",
+        placeholder="Ví dụ: Mình có nên nhận lời đề nghị này không?",
+        required=False,
+        max_length=300,
+    )
+
+    def __init__(self, topic_key: str, owner_id: int) -> None:
+        super().__init__()
+        self.topic_key = topic_key
+        self.owner_id = owner_id
+
+    async def on_submit(self, interaction: discord.Interaction) -> None:
+        if interaction.user.id != self.owner_id:
+            await interaction.response.send_message("Lượt này không thuộc về bạn.", ephemeral=True)
+            return
+
+        if len(DECK) < 3:
+            await interaction.response.send_message(
+                "Bộ bài trong `deck.json` cần ít nhất 3 lá để trải bài.",
+                ephemeral=True,
+            )
+            return
+
+        question = self.question_input.value.strip()
+        drawn = [
+            (card, random.choice([False, True]))
+            for card in random.sample(DECK, 3)
+        ]
+
+        topic_label = TOPICS[self.topic_key]
+        q_display = question if question else "(Không đặt câu hỏi riêng)"
+        view = PickCardView(
+            owner_id=self.owner_id,
+            topic_key=self.topic_key,
+            question=question,
+            drawn=drawn,
+        )
+
+        await interaction.response.send_message(
+            f"Chủ đề: **{topic_label}**\n"
+            f"Câu hỏi: *{q_display}*\n"
+            "Mình đã trải 3 lá bài úp. Hãy chọn **1 trong 3 lá** bên dưới:",
+            view=view,
+        )
+
+
+class PickCardView(discord.ui.View):
+    def __init__(
+        self,
+        owner_id: int,
+        topic_key: str,
+        question: str,
+        drawn: list[tuple[TarotCard, bool]],
+    ) -> None:
+        super().__init__(timeout=180)
+        self.owner_id = owner_id
+        self.topic_key = topic_key
+        self.question = question
+        self.drawn = drawn
+        self.picked = False
+
+    async def _pick(self, interaction: discord.Interaction, slot: int) -> None:
+        if interaction.user.id != self.owner_id:
+            await interaction.response.send_message("Bạn chỉ có thể chọn ở lượt của mình.", ephemeral=True)
+            return
+        if self.picked:
+            await interaction.response.send_message("Bạn đã chọn lá ở lượt này rồi.", ephemeral=True)
+            return
+
+        self.picked = True
+        for child in self.children:
+            if isinstance(child, discord.ui.Button):
+                child.disabled = True
+
+        card, is_reversed = self.drawn[slot]
+        topic_label = TOPICS[self.topic_key]
+        orientation = "Ngược" if is_reversed else "Xuôi"
+
+        await interaction.response.edit_message(
+            content=f"Bạn đã chọn **Lá {slot + 1}**.",
+            view=self,
+        )
+
+        # 1. Gửi hình ảnh lá bài (nếu có file hợp lệ)
+        file_arg: discord.File | None = None
+        embed = discord.Embed(
+            title=f"{card.name} ({orientation})",
+            description=f"Chủ đề: **{topic_label}**",
+            color=discord.Color.purple(),
+        )
+        if card.image and os.path.exists(card.image):
+            ext = os.path.splitext(card.image)[1].lower() or ".jpg"
+            attach_name = f"card{ext}"
+            file_arg = discord.File(card.image, filename=attach_name)
+            embed.set_image(url=f"attachment://{attach_name}")
+        else:
+            embed.add_field(
+                name="Ảnh",
+                value="Chưa tìm thấy file ảnh tương ứng trong `cards/`.",
+                inline=False,
+            )
+
+        await interaction.followup.send(embed=embed, file=file_arg)
+
+        # 2. Gửi tin nhắn tiếp theo liên quan đến thông điệp và câu hỏi
+        reading = generate_reading_text(card, is_reversed, topic_label, self.question)
+        q_part = f"**Câu hỏi:** {self.question}\n" if self.question else ""
+        await interaction.followup.send(
+            f"🔮 **Thông điệp dành cho bạn**\n{q_part}{reading}"
+        )
+
+    @discord.ui.button(label="Lá 1", style=discord.ButtonStyle.primary)
+    async def pick_1(self, interaction: discord.Interaction, button: discord.ui.Button) -> None:
+        await self._pick(interaction, 0)
+
+    @discord.ui.button(label="Lá 2", style=discord.ButtonStyle.primary)
+    async def pick_2(self, interaction: discord.Interaction, button: discord.ui.Button) -> None:
+        await self._pick(interaction, 1)
+
+    @discord.ui.button(label="Lá 3", style=discord.ButtonStyle.primary)
+    async def pick_3(self, interaction: discord.Interaction, button: discord.ui.Button) -> None:
+        await self._pick(interaction, 2)
+
+
+class TopicView(discord.ui.View):
+    def __init__(self, owner_id: int) -> None:
+        super().__init__(timeout=180)
+        self.owner_id = owner_id
+
+    async def _open_modal(self, interaction: discord.Interaction, topic_key: str) -> None:
+        if interaction.user.id != self.owner_id:
+            await interaction.response.send_message("Hãy gõ `/tarot` để mở lượt của riêng bạn.", ephemeral=True)
+            return
+        await interaction.response.send_modal(QuestionModal(topic_key=topic_key, owner_id=self.owner_id))
+
+    @discord.ui.button(label="❤️ Tình yêu", style=discord.ButtonStyle.secondary)
+    async def love(self, interaction: discord.Interaction, button: discord.ui.Button) -> None:
+        await self._open_modal(interaction, "love")
+
+    @discord.ui.button(label="💼 Sự nghiệp", style=discord.ButtonStyle.secondary)
+    async def career(self, interaction: discord.Interaction, button: discord.ui.Button) -> None:
+        await self._open_modal(interaction, "career")
+
+    @discord.ui.button(label="💰 Tài chính", style=discord.ButtonStyle.secondary)
+    async def finance(self, interaction: discord.Interaction, button: discord.ui.Button) -> None:
+        await self._open_modal(interaction, "finance")
+
+    @discord.ui.button(label="✨ Tổng quan", style=discord.ButtonStyle.secondary)
+    async def general(self, interaction: discord.Interaction, button: discord.ui.Button) -> None:
+        await self._open_modal(interaction, "general")
+
+
+class TarotBot(commands.Bot):
+    def __init__(self) -> None:
+        intents = discord.Intents.default()
+        super().__init__(command_prefix="!", intents=intents)
+
+    async def setup_hook(self) -> None:
+        await self.tree.sync()
+
+
+bot = TarotBot()
+
+
+@bot.tree.command(name="tarot", description="Bắt đầu lượt xem Tarot 3 lá")
+async def tarot_command(interaction: discord.Interaction) -> None:
+    await interaction.response.send_message(
+        "Hôm nay bạn muốn xem Tarot về chủ đề nào?",
+        view=TopicView(owner_id=interaction.user.id),
+    )
 
 
 def main() -> None:
-    if len(DECK) != 76:
-        print(f"Cảnh báo: DECK hiện có {len(DECK)} lá (bạn yêu cầu 76 lá).")
-
-    app = Application.builder().token(BOT_TOKEN).build()
-    app.add_handler(CommandHandler("start", start))
-    app.add_handler(CallbackQueryHandler(handle_topic_callback, pattern=r"^topic:"))
-    app.add_handler(CallbackQueryHandler(handle_pick_callback, pattern=r"^pick:"))
-    app.add_handler(MessageHandler(filters.TEXT & ~filters.COMMAND, handle_question_message))
-
-    print("Bot Tarot đang chạy...")
-    app.run_polling()
+    if not DISCORD_TOKEN:
+        raise RuntimeError("Thiếu biến môi trường DISCORD_TOKEN.")
+    print(f"Đã tải {len(DECK)} lá từ {DECK_PATH}.")
+    bot.run(DISCORD_TOKEN)
 
 
 if __name__ == "__main__":
