@@ -2,12 +2,13 @@ import json
 import os
 import random
 import re
+import threading
 import unicodedata
 from dataclasses import dataclass
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from typing import Any
 
 import discord
-from discord import app_commands
 from discord.ext import commands
 
 try:
@@ -17,8 +18,9 @@ except ImportError:  # pragma: no cover
 
 DECK_PATH = "deck.json"
 CARDS_DIR = "cards"
-DISCORD_TOKEN = os.getenv("DISCORD_TOKEN", "")
-GEMINI_API_KEY = os.getenv("GEMINI_API_KEY", "")
+DISCORD_TOKEN = os.getenv("DISCORD_TOKEN", "").strip()
+GEMINI_API_KEY = os.getenv("GEMINI_API_KEY", "").strip()
+PORT = int(os.getenv("PORT", "10000"))
 
 TOPICS = {
     "love": "Tình yêu",
@@ -32,6 +34,7 @@ TOPICS = {
 class TarotCard:
     index: int
     name: str
+    vi_name: str
     upright: str
     reversed: str
     image: str | None
@@ -43,15 +46,30 @@ def slugify_name(name: str) -> str:
     return re.sub(r"[^a-z0-9]+", "_", ascii_only).strip("_")
 
 
+def find_existing_file_case_insensitive(directory: str, target_filename: str) -> str | None:
+    if not os.path.isdir(directory):
+        return None
+    target_lower = target_filename.lower()
+    try:
+        for entry in os.listdir(directory):
+            if entry.lower() == target_lower:
+                full_path = os.path.join(directory, entry)
+                if os.path.isfile(full_path):
+                    return full_path
+    except OSError:
+        return None
+    return None
+
+
 def resolve_card_image(card_data: dict[str, Any], index: int, name: str) -> str | None:
     explicit = card_data.get("image")
     if isinstance(explicit, str) and explicit.strip():
         candidate = explicit.strip()
-        if os.path.exists(candidate):
+        if os.path.isfile(candidate):
             return candidate
-        in_cards = os.path.join(CARDS_DIR, candidate)
-        if os.path.exists(in_cards):
-            return in_cards
+        found = find_existing_file_case_insensitive(CARDS_DIR, os.path.basename(candidate))
+        if found:
+            return found
 
     slug = slugify_name(name)
     candidates = [
@@ -62,9 +80,9 @@ def resolve_card_image(card_data: dict[str, Any], index: int, name: str) -> str 
         f"{slug}.png",
     ]
     for filename in candidates:
-        path = os.path.join(CARDS_DIR, filename)
-        if os.path.exists(path):
-            return path
+        found = find_existing_file_case_insensitive(CARDS_DIR, filename)
+        if found:
+            return found
     return None
 
 
@@ -82,6 +100,7 @@ def load_deck(path: str = DECK_PATH) -> list[TarotCard]:
     deck: list[TarotCard] = []
     for idx, item in enumerate(items):
         name = str(item.get("name", f"Card {idx}")).strip()
+        vi_name = str(item.get("vi") or name).strip()
         upright = str(item.get("upright", "")).strip()
         reversed_text = str(item.get("reversed", "")).strip()
         image_path = resolve_card_image(item, idx, name)
@@ -89,6 +108,7 @@ def load_deck(path: str = DECK_PATH) -> list[TarotCard]:
             TarotCard(
                 index=idx,
                 name=name,
+                vi_name=vi_name,
                 upright=upright,
                 reversed=reversed_text,
                 image=image_path,
@@ -101,6 +121,26 @@ DECK: list[TarotCard] = load_deck()
 gemini_client = genai.Client(api_key=GEMINI_API_KEY) if (genai and GEMINI_API_KEY) else None
 
 
+def start_health_server() -> None:
+    class HealthHandler(BaseHTTPRequestHandler):
+        def do_GET(self) -> None:
+            self.send_response(200)
+            self.send_header("Content-Type", "text/plain; charset=utf-8")
+            self.end_headers()
+            self.wfile.write(b"OK")
+
+        def log_message(self, format: str, *args: Any) -> None:
+            return
+
+    def _serve() -> None:
+        server = ThreadingHTTPServer(("0.0.0.0", PORT), HealthHandler)
+        print(f"Health server đang lắng nghe cổng {PORT}.")
+        server.serve_forever()
+
+    thread = threading.Thread(target=_serve, daemon=True)
+    thread.start()
+
+
 def generate_reading_text(
     card: TarotCard,
     is_reversed: bool,
@@ -110,13 +150,14 @@ def generate_reading_text(
     orientation = "Ngược" if is_reversed else "Xuôi"
     base_meaning = card.reversed if is_reversed else card.upright
     q_display = question.strip() or "(Không đặt câu hỏi riêng)"
+    card_title = f"{card.vi_name} ({card.name})" if card.vi_name != card.name else card.name
 
     if gemini_client is not None:
         prompt = (
             "Bạn là người giải Tarot tinh tế, ngắn gọn, thực tế, không phán xét.\n"
             f"Chủ đề: {topic_label}\n"
             f"Câu hỏi người chơi: {q_display}\n"
-            f"Lá bài: {card.name} ({orientation})\n"
+            f"Lá bài: {card_title} ({orientation})\n"
             f"Từ khóa/ý nghĩa gốc: {base_meaning}\n\n"
             "Hãy viết 1 đoạn giải nghĩa tiếng Việt (~4-6 câu) nối trực tiếp lá bài với câu hỏi, "
             "kết thúc bằng 1 lời khuyên hành động nhỏ."
@@ -133,7 +174,7 @@ def generate_reading_text(
 
     return (
         f"**Ý nghĩa ({orientation}):** {base_meaning}\n"
-        f"Gợi ý áp dụng cho **{topic_label}**: đối chiếu lá **{card.name}** với tình huống "
+        f"Gợi ý áp dụng cho **{topic_label}**: đối chiếu lá **{card_title}** với tình huống "
         f"của bạn trong 7 ngày tới."
     )
 
@@ -217,34 +258,33 @@ class PickCardView(discord.ui.View):
         card, is_reversed = self.drawn[slot]
         topic_label = TOPICS[self.topic_key]
         orientation = "Ngược" if is_reversed else "Xuôi"
+        card_title = f"{card.vi_name} ({card.name})" if card.vi_name != card.name else card.name
 
         await interaction.response.edit_message(
             content=f"Bạn đã chọn **Lá {slot + 1}**.",
             view=self,
         )
 
-        # 1. Gửi hình ảnh lá bài (nếu có file hợp lệ)
-        file_arg: discord.File | None = None
         embed = discord.Embed(
-            title=f"{card.name} ({orientation})",
+            title=f"{card_title} — {orientation}",
             description=f"Chủ đề: **{topic_label}**",
             color=discord.Color.purple(),
         )
-        if card.image and os.path.exists(card.image):
+
+        if card.image and os.path.isfile(card.image):
             ext = os.path.splitext(card.image)[1].lower() or ".jpg"
             attach_name = f"card{ext}"
             file_arg = discord.File(card.image, filename=attach_name)
             embed.set_image(url=f"attachment://{attach_name}")
+            await interaction.followup.send(embed=embed, file=file_arg)
         else:
             embed.add_field(
                 name="Ảnh",
                 value="Chưa tìm thấy file ảnh tương ứng trong `cards/`.",
                 inline=False,
             )
+            await interaction.followup.send(embed=embed)
 
-        await interaction.followup.send(embed=embed, file=file_arg)
-
-        # 2. Gửi tin nhắn tiếp theo liên quan đến thông điệp và câu hỏi
         reading = generate_reading_text(card, is_reversed, topic_label, self.question)
         q_part = f"**Câu hỏi:** {self.question}\n" if self.question else ""
         await interaction.followup.send(
@@ -315,6 +355,7 @@ async def tarot_command(interaction: discord.Interaction) -> None:
 def main() -> None:
     if not DISCORD_TOKEN:
         raise RuntimeError("Thiếu biến môi trường DISCORD_TOKEN.")
+    start_health_server()
     print(f"Đã tải {len(DECK)} lá từ {DECK_PATH}.")
     bot.run(DISCORD_TOKEN)
 
