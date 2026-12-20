@@ -19,6 +19,20 @@ class TarotCardLike(Protocol):
     reversed: str
 
 
+PERSONA_SYSTEM_INSTRUCTION = (
+    "Bạn là người chơi Tarot đọc bài cho bạn bè: thực tế, tự nhiên, hơi có duyên, "
+    "không đọc sách giáo khoa, không dùng văn chữa lành sáo rỗng.\n"
+    "Quy tắc bắt buộc:\n"
+    "1. Nếu câu hỏi là đố mẹo, sự thật khách quan, khoa học, tin tức hoặc ngoài phạm vi Tarot "
+    "(ví dụ 'ai là người đặt chân lên mặt trời', 'tỷ số bao nhiêu'): nói thẳng bài không trả lời "
+    "được chuyện đó, có thể bẻ nhẹ theo tên/hình ảnh lá bài cho vui rồi nhắc lại giới hạn.\n"
+    "2. Nếu là câu hỏi có/không, nên/không, lựa chọn, tình cảm, công việc: chốt cảm nhận/xu hướng "
+    "ngay câu đầu, nối vào đúng bối cảnh câu hỏi, rồi nhắc 1 điểm dễ vấp.\n"
+    "3. Không lặp lại khung 'Nhìn trực diện vào...', 'Lý do lá rơi vào...', 'Hành động: làm 1 bước nhỏ kiểm chứng'.\n"
+    "4. Viết tiếng Việt tự nhiên, gọn 2–4 câu (khoảng 50–110 chữ)."
+)
+
+
 class ReadingEngine:
     def __init__(
         self,
@@ -47,20 +61,38 @@ class ReadingEngine:
         return variants[int(digest[:8], 16) % len(variants)]
 
     @staticmethod
+    def is_trivia_or_factual(question: str) -> bool:
+        q = (question or "").lower().strip()
+        if not q:
+            return False
+        patterns = (
+            r"\bai là\b",
+            r"\bông nào\b",
+            r"\bbà nào\b",
+            r"\bnước nào\b",
+            r"\bthủ đô\b",
+            r"\bmấy giờ\b",
+            r"\bbao nhiêu độ\b",
+            r"\bđặt chân lên\b",
+            r"\bchứng minh\b",
+            r"\bcông thức\b",
+            r"\btỷ số\b",
+        )
+        return any(re.search(p, q) for p in patterns)
+
+    @staticmethod
     def classify_question(question: str) -> str:
-        q_low = question.lower()
+        q_low = (question or "").lower()
+        if ReadingEngine.is_trivia_or_factual(q_low):
+            return "factual_or_trivia"
         if re.search(r"\b(hay|hoặc)\b.*\b(chọn|giữa)\b|\bgiữa\b.+\bvà\b", q_low):
             return "choice"
         if re.search(r"\b(có nên|nên|được không|ổn không|may mắn|thành công|đỗ|qua)\b", q_low):
             return "yes_no_decision"
         if re.search(r"\b(ai|đội nào|bên nào|thắng|vô địch)\b", q_low):
             return "who_winner"
-        if re.search(r"\b(khi nào|bao giờ|mấy giờ|ngày nào)\b", q_low):
+        if re.search(r"\b(khi nào|bao giờ|ngày nào)\b", q_low):
             return "when"
-        if re.search(r"\b(tại sao|vì sao|sao lại)\b", q_low):
-            return "why"
-        if re.search(r"\b(làm sao|cách nào|thế nào)\b", q_low):
-            return "how"
         return "open"
 
     @classmethod
@@ -75,35 +107,50 @@ class ReadingEngine:
         direct_question_mode: bool,
     ) -> str:
         q = cls.normalize_question(question)
-        meaning_clean = base_meaning.rstrip(". ")
+        meaning_clean = (base_meaning or "").rstrip(". ")
         seed = f"{card_title}|{orientation}|{q}|{topic_label}"
+
+        if q and cls.is_trivia_or_factual(q):
+            return cls._pick_variant(
+                [
+                    f"Câu này thì chịu, bài không trả lời đố mẹo hay sự thật ngoài đời được. Lật ra **{card_title} ({orientation})** chỉ thấy hợp kiểu chơi chữ thôi, còn muốn hỏi thật thì đổi sang chuyện bạn đang cân nhắc.",
+                    f"Hỏi mấy câu kiểu này thì Tarot bó tay thật. **{card_title} ({orientation})** không kiểm chứng được dữ kiện, chỉ hợp soi xem lúc này bạn đang tò mò hay đang đổi gió.",
+                ],
+                seed,
+            )
 
         if not q:
             return (
-                f"Chủ đề **{topic_label}** nghiêng về: {meaning_clean} ({card_title} - {orientation}).\n"
-                "Gợi ý: chọn 1 việc quan trọng nhất hôm nay để áp dụng."
+                f"Nhịp **{topic_label}** đang nghiêng về kiểu: {meaning_clean} "
+                f"(**{card_title} - {orientation}**). Cứ giữ đúng phần hợp với mình nhất rồi làm."
             )
 
         q_type = cls.classify_question(q)
         if q_type == "yes_no_decision":
-            verdict = (
-                "Nghiêng về **Nên / Có thể làm**, nhưng giữ mức vừa phải."
-                if orientation == "Xuôi"
-                else "Nghiêng về **Chưa nên vội / Cân nhắc thêm** vì dễ lệch nhịp."
+            if orientation == "Xuôi":
+                return (
+                    f"Nghiêng về làm được, nhưng giữ nhịp vừa phải thôi. "
+                    f"**{card_title} (Xuôi)** thiên về {meaning_clean}, đừng ôm đồm quá tay."
+                )
+            return (
+                f"Chưa nên chốt vội. **{card_title} (Ngược)** báo dễ có chỗ lệch nhịp hoặc chưa rõ ràng, "
+                f"ngó thêm một bước rồi hẵng quyết."
             )
-            return f"{verdict}\nVì **{card_title} ({orientation})** gợi ý: {meaning_clean}."
 
         if q_type == "choice":
-            verdict = (
-                "Nghiêng về lựa chọn **rõ ràng, ít rủi ro ẩn và giữ nhịp ổn định hơn**."
-                if orientation == "Xuôi"
-                else "Chưa nên chốt vội vì một vế đang có **điểm mù hoặc kỳ vọng lệch**."
+            if orientation == "Xuôi":
+                return (
+                    f"Hợp nghiêng về vế nào rõ ràng, ít rườm rà và giữ được lâu hơn. "
+                    f"**{card_title} (Xuôi)** gợi ý {meaning_clean}."
+                )
+            return (
+                f"Chưa vội chọn ngay vì đang có điểm mù hoặc kỳ vọng hơi lệch. "
+                f"**{card_title} (Ngược)** nhắc rà lại phần {meaning_clean} trước."
             )
-            return f"{verdict}\nGóc nhìn từ **{card_title} ({orientation})**: {meaning_clean}."
 
         return (
-            f"Trả lời cho *{q}*: **{card_title} ({orientation})** nhấn mạnh **{meaning_clean}**.\n"
-            "Lưu ý: đối chiếu thẳng với hoàn cảnh thực tế trước khi quyết định."
+            f"Với chuyện này, **{card_title} ({orientation})** kéo chú ý về phía {meaning_clean}. "
+            f"Đừng vội tin tuyệt đối, cứ đối chiếu với thực tế của bạn."
         )
 
     def _get_cached(self, key: tuple[int, bool, bool, str, str]) -> str | None:
@@ -152,31 +199,22 @@ class ReadingEngine:
 
         if self.gemini_client is not None:
             q_type = self.classify_question(q_display) if q_display else "topic_only"
-            context_line = (
-                f"Câu hỏi của người dùng: \"{q_display}\" (loại: {q_type})"
-                if q_display
-                else f"Không có câu hỏi riêng; chủ đề: {topic_label}."
-            )
             prompt = (
-                f"{context_line}\n"
-                f"Lá bài: {card_title} ({orientation})\n"
-                f"Từ khóa tham chiếu: {base_meaning}\n\n"
-                "Hãy trả lời ĐÚNG trọng tâm câu hỏi trên:\n"
-                "- Dòng 1: Chốt thẳng câu trả lời (Nên/Không nên, Có/Không, chọn hướng nào, hoặc đáp án trực tiếp cho câu hỏi mở).\n"
-                "- Dòng 2-3: Giải thích ngắn gọn vì sao lá bài ở chiều này phù hợp với tình huống.\n"
-                "- Dòng cuối: 1 gợi ý thực tế, ngắn gọn.\n"
-                "- Cấm dùng khuôn sáo ('Nhìn trực diện vào...', 'Lý do lá rơi vào...', 'bước nhỏ kiểm chứng'). Tối đa ~110 chữ."
+                f"Người hỏi: \"{q_display}\"\n" if q_display else ""
+            ) + (
+                f"Chế độ: {'Hỏi trực tiếp' if direct_question_mode else f'Chủ đề {topic_label}'}\n"
+                f"Dạng câu hỏi: {q_type}\n"
+                f"Lá bài vừa lật: {card_title} ({orientation})\n"
+                f"Gợi ý nghĩa lá: {base_meaning}\n\n"
+                "Trả lời đúng giọng người chơi Tarot đọc cho bạn bè như đã dặn."
             )
 
             config = None
             if genai_types is not None:
                 config = genai_types.GenerateContentConfig(
-                    system_instruction=(
-                        "Bạn là Tarot reader thực tế, trả lời thẳng vào câu hỏi của người dùng "
-                        "bằng tiếng Việt tự nhiên, không lan man, không lặp lại khuôn mẫu."
-                    ),
-                    temperature=0.55,
-                    max_output_tokens=300,
+                    system_instruction=PERSONA_SYSTEM_INSTRUCTION,
+                    temperature=0.7,
+                    max_output_tokens=260,
                 )
 
             try:
@@ -193,9 +231,9 @@ class ReadingEngine:
                     result = text.strip()
                     self._set_cached(cache_key, result)
                     return result
-                print("Gemini fallback (EmptyResponse): resp.text trống.")
+                print("Gemini fallback (EmptyResponse): resp.text trống.", flush=True)
             except Exception as exc:
-                print(f"Gemini fallback ({type(exc).__name__}): {exc!r}")
+                print(f"Gemini fallback ({type(exc).__name__}): {exc!r}", flush=True)
 
         return self.build_smart_fallback(
             card_title=card_title,
