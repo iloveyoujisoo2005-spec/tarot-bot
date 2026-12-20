@@ -148,6 +148,11 @@ def start_health_server() -> None:
             self.end_headers()
             self.wfile.write(b"OK")
 
+        def do_HEAD(self) -> None:
+            self.send_response(200)
+            self.send_header("Content-Type", "text/plain; charset=utf-8")
+            self.end_headers()
+
         def log_message(self, format: str, *args: Any) -> None:
             return
 
@@ -158,55 +163,6 @@ def start_health_server() -> None:
 
     thread = threading.Thread(target=_serve, daemon=True)
     thread.start()
-
-
-class QuestionModal(discord.ui.Modal, title="Đặt câu hỏi cho lượt Tarot"):
-    question_input = discord.ui.TextInput(
-        label="Câu hỏi của bạn (có thể để trống)",
-        placeholder="Ví dụ: Mình có nên nhận lời đề nghị này không?",
-        required=False,
-        max_length=300,
-    )
-
-    def __init__(self, topic_key: str, owner_id: int) -> None:
-        super().__init__()
-        self.topic_key = topic_key
-        self.owner_id = owner_id
-
-    async def on_submit(self, interaction: discord.Interaction) -> None:
-        if interaction.user.id != self.owner_id:
-            await interaction.response.send_message("Lượt này không thuộc về bạn.", ephemeral=True)
-            return
-
-        if len(DECK) < 3:
-            await interaction.response.send_message(
-                "Bộ bài trong `deck.json` cần ít nhất 3 lá để trải bài.",
-                ephemeral=True,
-            )
-            return
-
-        question = self.question_input.value.strip()
-        drawn = [
-            (card, random.choice([False, True]))
-            for card in random.sample(DECK, 3)
-        ]
-
-        topic_label = TOPICS[self.topic_key]
-        q_display = question if question else "(Không đặt câu hỏi riêng)"
-        view = PickCardView(
-            owner_id=self.owner_id,
-            topic_key=self.topic_key,
-            question=question,
-            drawn=drawn,
-            direct_question_mode=False,
-        )
-
-        await interaction.response.send_message(
-            f"Chủ đề: **{topic_label}**\n"
-            f"Câu hỏi: *{q_display}*\n"
-            "Mình đã trải 3 lá bài úp. Hãy chọn **1 trong 3 lá** bên dưới:",
-            view=view,
-        )
 
 
 class PickCardView(discord.ui.View):
@@ -226,6 +182,20 @@ class PickCardView(discord.ui.View):
         self.direct_question_mode = direct_question_mode
         self.picked = False
 
+        # Tạo động các nút Lá 1..N (3 lá khi có câu hỏi, 6 lá khi mở thông điệp tự do)
+        for slot in range(len(self.drawn)):
+            button = discord.ui.Button(
+                label=f"Lá {slot + 1}",
+                style=discord.ButtonStyle.primary,
+                row=0 if slot < 3 else 1,
+            )
+
+            async def _callback(interaction: discord.Interaction, idx: int = slot) -> None:
+                await self._pick(interaction, idx)
+
+            button.callback = _callback
+            self.add_item(button)
+
     async def _pick(self, interaction: discord.Interaction, slot: int) -> None:
         if interaction.user.id != self.owner_id:
             await interaction.response.send_message("Bạn chỉ có thể chọn ở lượt của mình.", ephemeral=True)
@@ -240,7 +210,7 @@ class PickCardView(discord.ui.View):
                 child.disabled = True
 
         card, is_reversed = self.drawn[slot]
-        topic_label = TOPICS.get(self.topic_key, "Câu hỏi riêng")
+        topic_label = TOPICS.get(self.topic_key, "Thông điệp hôm nay")
         orientation = "Ngược" if is_reversed else "Xuôi"
         card_title = f"{card.vi_name} ({card.name})" if card.vi_name != card.name else card.name
 
@@ -253,8 +223,8 @@ class PickCardView(discord.ui.View):
             title=f"{card_title} — {orientation}",
             description=(
                 f"Câu hỏi: *{self.question}*"
-                if self.direct_question_mode
-                else f"Chủ đề: **{topic_label}**"
+                if self.direct_question_mode and self.question
+                else "Thông điệp ngẫu nhiên dành cho bạn"
             ),
             color=discord.Color.purple(),
         )
@@ -299,58 +269,18 @@ class PickCardView(discord.ui.View):
             f"🔮 **Thông điệp dành cho bạn**\n{q_part}{reading}"
         )
 
-    @discord.ui.button(label="Lá 1", style=discord.ButtonStyle.primary)
-    async def pick_1(self, interaction: discord.Interaction, button: discord.ui.Button) -> None:
-        await self._pick(interaction, 0)
-
-    @discord.ui.button(label="Lá 2", style=discord.ButtonStyle.primary)
-    async def pick_2(self, interaction: discord.Interaction, button: discord.ui.Button) -> None:
-        await self._pick(interaction, 1)
-
-    @discord.ui.button(label="Lá 3", style=discord.ButtonStyle.primary)
-    async def pick_3(self, interaction: discord.Interaction, button: discord.ui.Button) -> None:
-        await self._pick(interaction, 2)
-
-
-class TopicView(discord.ui.View):
-    def __init__(self, owner_id: int) -> None:
-        super().__init__(timeout=180)
-        self.owner_id = owner_id
-
-    async def _open_modal(self, interaction: discord.Interaction, topic_key: str) -> None:
-        if interaction.user.id != self.owner_id:
-            await interaction.response.send_message("Hãy gõ `tarot` để mở lượt của riêng bạn.", ephemeral=True)
-            return
-        await interaction.response.send_modal(QuestionModal(topic_key=topic_key, owner_id=self.owner_id))
-
-    @discord.ui.button(label="❤️ Tình yêu", style=discord.ButtonStyle.secondary)
-    async def love(self, interaction: discord.Interaction, button: discord.ui.Button) -> None:
-        await self._open_modal(interaction, "love")
-
-    @discord.ui.button(label="💼 Sự nghiệp", style=discord.ButtonStyle.secondary)
-    async def career(self, interaction: discord.Interaction, button: discord.ui.Button) -> None:
-        await self._open_modal(interaction, "career")
-
-    @discord.ui.button(label="💰 Tài chính", style=discord.ButtonStyle.secondary)
-    async def finance(self, interaction: discord.Interaction, button: discord.ui.Button) -> None:
-        await self._open_modal(interaction, "finance")
-
-    @discord.ui.button(label="✨ Tổng quan", style=discord.ButtonStyle.secondary)
-    async def general(self, interaction: discord.Interaction, button: discord.ui.Button) -> None:
-        await self._open_modal(interaction, "general")
-
 
 def parse_tarot_message(content: str) -> tuple[str, str] | None:
     """
     Trả về:
-      - ("topic", "") nếu người dùng chỉ gõ "tarot"
+      - ("free", "") nếu người dùng chỉ gõ "tarot"
       - ("question", "<câu hỏi>") nếu người dùng gõ "tarot <câu hỏi>" hoặc "tarot hỏi <câu hỏi>"
       - None nếu không phải lệnh tarot
     """
     text = content.strip()
     lower = text.lower()
     if lower == "tarot":
-        return ("topic", "")
+        return ("free", "")
 
     match = re.match(r"^tarot(?:\s+h[ỏo]i)?\s+(.+)$", text, flags=re.IGNORECASE | re.DOTALL)
     if match:
@@ -373,10 +303,29 @@ class TarotBot(commands.Bot):
         parsed = parse_tarot_message(message.content)
         if parsed is not None:
             mode, question = parsed
-            if mode == "topic":
+            if mode == "free":
+                card_count = 6
+                if len(DECK) < card_count:
+                    await message.reply(
+                        f"Bộ bài trong `deck.json` cần ít nhất {card_count} lá để trải bài.",
+                        mention_author=False,
+                    )
+                    return
+
+                drawn = [
+                    (card, random.choice([False, True]))
+                    for card in random.sample(DECK, card_count)
+                ]
+                view = PickCardView(
+                    owner_id=message.author.id,
+                    topic_key="general",
+                    question="",
+                    drawn=drawn,
+                    direct_question_mode=False,
+                )
                 await message.reply(
-                    "Hôm nay bạn muốn xem Tarot về chủ đề nào?",
-                    view=TopicView(owner_id=message.author.id),
+                    "Mình đã trải **6 lá bài úp**. Chọn **1 lá** để nhận thông điệp của bạn:",
+                    view=view,
                     mention_author=False,
                 )
                 return
