@@ -256,7 +256,7 @@ async def tarot_cmd(ctx: commands.Context, *, question: str = None):
 
 
 if __name__ == "__main__":
-    token = os.getenv("DISCORD_BOT_TOKEN")
+    token = os.getenv("DISCORD_TOKEN")
     if not token:
-        raise ValueError("Chưa tìm thấy biến môi trường DISCORD_BOT_TOKEN trên Render!")
+        raise ValueError("Chưa tìm thấy biến môi trường DISCORD_TOKEN trên Render!")
     bot.run(token)
