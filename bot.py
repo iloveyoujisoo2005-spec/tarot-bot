@@ -300,7 +300,7 @@ class PickCardView(discord.ui.View):
         await self._pick(interaction, 1)
 
     @discord.ui.button(label="Lá 3", style=discord.ButtonStyle.primary)
-    async def pick_3(self, interaction: discord.Interaction, button: discord.ui.Button) -> None:
+    async def pick_3(self, interaction: discord.ui.Button, button: discord.ui.Button) -> None:
         await self._pick(interaction, 2)
 
 
@@ -311,7 +311,7 @@ class TopicView(discord.ui.View):
 
     async def _open_modal(self, interaction: discord.Interaction, topic_key: str) -> None:
         if interaction.user.id != self.owner_id:
-            await interaction.response.send_message("Hãy gõ `/tarot` để mở lượt của riêng bạn.", ephemeral=True)
+            await interaction.response.send_message("Hãy gõ `tarot` để mở lượt của riêng bạn.", ephemeral=True)
             return
         await interaction.response.send_modal(QuestionModal(topic_key=topic_key, owner_id=self.owner_id))
 
@@ -335,21 +335,25 @@ class TopicView(discord.ui.View):
 class TarotBot(commands.Bot):
     def __init__(self) -> None:
         intents = discord.Intents.default()
+        intents.message_content = True
         super().__init__(command_prefix="!", intents=intents)
 
-    async def setup_hook(self) -> None:
-        await self.tree.sync()
+    async def on_message(self, message: discord.Message) -> None:
+        if message.author.bot:
+            return
+
+        if message.content.strip().lower() == "tarot":
+            await message.reply(
+                "Hôm nay bạn muốn xem Tarot về chủ đề nào?",
+                view=TopicView(owner_id=message.author.id),
+                mention_author=False,
+            )
+            return
+
+        await self.process_commands(message)
 
 
 bot = TarotBot()
-
-
-@bot.tree.command(name="tarot", description="Bắt đầu lượt xem Tarot 3 lá")
-async def tarot_command(interaction: discord.Interaction) -> None:
-    await interaction.response.send_message(
-        "Hôm nay bạn muốn xem Tarot về chủ đề nào?",
-        view=TopicView(owner_id=interaction.user.id),
-    )
 
 
 def main() -> None:
