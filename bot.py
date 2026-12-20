@@ -23,6 +23,7 @@ DECK_PATH = "deck.json"
 CARDS_DIR = "cards"
 DISCORD_TOKEN = os.getenv("DISCORD_TOKEN", "").strip()
 GEMINI_API_KEY = os.getenv("GEMINI_API_KEY", "").strip()
+GEMINI_MODEL = os.getenv("GEMINI_MODEL", "gemini-3.5-flash-lite").strip() or "gemini-3.5-flash-lite"
 PORT = int(os.getenv("PORT", "10000"))
 
 TOPICS = {
@@ -124,15 +125,15 @@ DECK: list[TarotCard] = load_deck()
 gemini_client = genai.Client(api_key=GEMINI_API_KEY) if (genai and GEMINI_API_KEY) else None
 
 if genai is None:
-    print("WARN: Chưa cài google-genai (genai is None).")
+    print("WARN: Chưa cài google-genai (genai is None).", flush=True)
 elif not GEMINI_API_KEY:
-    print("WARN: Thiếu GEMINI_API_KEY.")
+    print("WARN: Thiếu GEMINI_API_KEY.", flush=True)
 else:
-    print("INFO: Đã khởi tạo gemini_client.")
+    print(f"INFO: Đã khởi tạo gemini_client (model={GEMINI_MODEL}).", flush=True)
 
 reading_engine = ReadingEngine(
     gemini_client=gemini_client,
-    model="gemini-2.5-flash",
+    model=GEMINI_MODEL,
     timeout_seconds=15.0,
     max_concurrency=4,
     cache_ttl_seconds=300.0,
@@ -152,7 +153,7 @@ def start_health_server() -> None:
 
     def _serve() -> None:
         server = ThreadingHTTPServer(("0.0.0.0", PORT), HealthHandler)
-        print(f"Health server đang lắng nghe cổng {PORT}.")
+        print(f"Health server đang lắng nghe cổng {PORT}.", flush=True)
         server.serve_forever()
 
     thread = threading.Thread(target=_serve, daemon=True)
@@ -281,7 +282,7 @@ class PickCardView(discord.ui.View):
                 direct_question_mode=self.direct_question_mode,
             )
         except Exception as exc:
-            print(f"Reading error ({type(exc).__name__}): {exc!r}")
+            print(f"Reading error ({type(exc).__name__}): {exc!r}", flush=True)
             base_meaning = card.reversed if is_reversed else card.upright
             reading = reading_engine.build_smart_fallback(
                 card_title=card_title,
@@ -416,7 +417,7 @@ def main() -> None:
     if not DISCORD_TOKEN:
         raise RuntimeError("Thiếu biến môi trường DISCORD_TOKEN.")
     start_health_server()
-    print(f"Đã tải {len(DECK)} lá từ {DECK_PATH}.")
+    print(f"Đã tải {len(DECK)} lá từ {DECK_PATH}.", flush=True)
     bot.run(DISCORD_TOKEN)
 
 
