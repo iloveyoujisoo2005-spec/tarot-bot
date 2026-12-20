@@ -1,4 +1,5 @@
 import asyncio
+import hashlib
 import re
 import time
 from typing import Any, Protocol, runtime_checkable
@@ -11,6 +12,32 @@ class TarotCardLike(Protocol):
     vi_name: str
     upright: str
     reversed: str
+
+
+CARD_ARCHETYPES: dict[str, tuple[str, str]] = {
+    "fool": ("bước khởi đầu, sự liều lĩnh và tò mò", "mất phương hướng, chủ quan hoặc thiếu tính toán"),
+    "magician": ("chủ động, kỹ năng và khả năng xoay chuyển", "phô trương, thao túng hoặc phân tán lực"),
+    "high priestess": ("trực giác, bí mật và sự quan sát", "né tránh sự thật, đa nghi hoặc thiếu kết nối"),
+    "empress": ("nuôi dưỡng, độ chín và sức hút", "quá tải, nuông chiều hoặc trì trệ"),
+    "emperor": ("kỷ luật, cấu trúc và quyền kiểm soát", "cứng nhắc, áp đặt hoặc mất trật tự"),
+    "hierophant": ("luật chơi, truyền thống và chuẩn mực", "lối mòn, giáo điều hoặc lệch chuẩn"),
+    "lovers": ("sự lựa chọn, đồng điệu và cam kết", "do dự, lệch pha hoặc chia đôi lòng"),
+    "chariot": ("tốc độ, ý chí thắng và điều khiển hướng đi", "mất lái, giằng co nội tâm hoặc đốt giai đoạn"),
+    "strength": ("nội lực, sự bền bỉ và mềm nắn rắn buông", "kiệt sức, nóng vội hoặc tự nghi ngờ"),
+    "hermit": ("chiêm nghiệm, tách lớp và tìm đáp án bên trong", "cô lập, khép kín hoặc chậm nhịp"),
+    "wheel of fortune": ("chu kỳ, vận đổi và bước ngoặt", "đứng bánh, ngược nhịp hoặc lặp lại vết xe cũ"),
+    "justice": ("cán cân, luật lệ và nhân–quả", "thiên vị, né trách nhiệm hoặc lệch chuẩn"),
+    "hanged man": ("đổi góc nhìn, tạm dừng và chấp nhận", "mắc kẹt, chần chừ hoặc hy sinh vô ích"),
+    "death": ("kết thúc, cắt đứt và tái sinh", "níu kéo, sợ đổi thay hoặc chuyển giao dang dở"),
+    "temperance": ("dung hòa, nhịp đều và điều tiết", "cực đoan, thiếu kiên nhẫn hoặc mất cân bằng"),
+    "devil": ("cám dỗ, ràng buộc và chấp niệm", "bị cuốn theo, lệ thuộc hoặc vỡ kỷ luật"),
+    "tower": ("biến cố bất ngờ, sụp đổ và vỡ ảo tưởng", "trì hoãn cú sốc, rạn ngầm hoặc phòng thủ"),
+    "star": ("hy vọng, định hướng và hồi phục", "mất niềm tin, xa rời thực tế hoặc cạn hứng"),
+    "moon": ("mơ hồ, ảo ảnh và cảm xúc ngầm", "hoang mang, hiểu lầm hoặc thiếu sáng tỏ"),
+    "sun": ("rõ ràng, thắng thế và năng lượng tích cực", "tự mãn, chói quá hóa mờ hoặc chậm sáng"),
+    "judgement": ("tổng kết, thức tỉnh và phán quyết cuối", "bỏ lỡ tín hiệu, tự phán xét hoặc chưa sẵn sàng"),
+    "world": ("hoàn tất, chu trình khép và thành tựu", "chưa khép sổ, thiếu mảnh ghép hoặc chững lại"),
+}
 
 
 class ReadingEngine:
@@ -35,23 +62,37 @@ class ReadingEngine:
     def normalize_question(question: str) -> str:
         return re.sub(r"\s+", " ", question or "").strip()
 
+    @staticmethod
+    def _pick_variant(variants: list[str], seed_text: str) -> str:
+        digest = hashlib.md5(seed_text.encode("utf-8")).hexdigest()
+        idx = int(digest[:8], 16) % len(variants)
+        return variants[idx]
+
     @classmethod
     def extract_subject(cls, question: str) -> str:
         q = cls.normalize_question(question).rstrip("?!.")
         q_low = q.lower()
 
-        patterns = [
-            r"^(?:ai sẽ|đội nào|bên nào|người nào)\s+(?:là\s+)?(?:người\s+)?(?:vô địch|thắng|giải|đỗ|qua)?\s*(.+)$",
+        m_winner = re.match(r"^(?:ai sẽ|đội nào|bên nào|người nào)\s+(?:sẽ\s+|là\s+)?(.+)$", q_low)
+        if m_winner:
+            return m_winner.group(1).strip()
+
+        m_luck = re.match(
             r"^(?:ngày mai|hôm nay|tuần này|tháng này)?\s*(?:của\s+(?:tôi|mình))?\s*(?:có\s+)?(may mắn|thuận lợi|ổn)\s*(?:không)?$",
-            r"^(?:mình|tôi|bạn)?\s*(?:có\s+nên|nên)\s+(.+?)(?:\s+không)?$",
-            r"^(?:khi nào|bao giờ)\s+(.+)$",
-        ]
-        for pat in patterns:
-            match = re.match(pat, q_low)
-            if match:
-                sub = match.group(1).strip()
-                if sub:
-                    return sub
+            q_low,
+        )
+        if m_luck:
+            prefix = q_low.split("có")[0].strip()
+            return f"{prefix} ({m_luck.group(1)})" if prefix else m_luck.group(1)
+
+        m_should = re.match(r"^(?:mình|tôi|bạn)?\s*(?:có\s+nên|nên)\s+(.+?)(?:\s+không)?$", q_low)
+        if m_should:
+            return m_should.group(1).strip()
+
+        m_when = re.match(r"^(?:khi nào|bao giờ)\s+(.+)$", q_low)
+        if m_when:
+            return m_when.group(1).strip()
+
         return q
 
     @staticmethod
@@ -78,33 +119,45 @@ class ReadingEngine:
             return "when"
         return "open"
 
-    @staticmethod
+    @classmethod
+    def _card_archetype(cls, card_name: str, orientation: str) -> str:
+        key = card_name.lower().strip()
+        for k, (up_desc, rev_desc) in CARD_ARCHETYPES.items():
+            if k in key:
+                return rev_desc if orientation == "Ngược" else up_desc
+        return (
+            "độ lệch nhịp, lực cản hoặc góc khuất chưa lộ diện"
+            if orientation == "Ngược"
+            else "động lực chính, tín hiệu vận hành và hệ quả thực tế"
+        )
+
+    @classmethod
     def why_card_for_question(
+        cls,
         card_title: str,
+        card_name: str,
         orientation: str,
         question: str,
         topic_label: str,
         direct_question_mode: bool,
     ) -> str:
-        q = question.strip()
+        q = cls.normalize_question(question)
         target = f'câu hỏi "{q}"' if (direct_question_mode and q) else f"chủ đề {topic_label}"
+        archetype = cls._card_archetype(card_name, orientation)
+        seed = f"{card_title}|{orientation}|{q}|{topic_label}"
 
-        if orientation == "Ngược":
-            return (
-                f"Vì sao lá **{card_title}** xuất hiện cho {target}: lá này gắn với quy tắc, "
-                f"cán cân và nhân–quả; khi **Ngược**, nó phản ánh sự lệch pha, thiếu dữ kiện "
-                f"hoặc biến số chưa rõ ràng nên kết quả khó chốt cứng."
-            )
-        return (
-            f"Vì sao lá **{card_title}** xuất hiện cho {target}: lá này đại diện cho sự đánh giá, "
-            f"tính nhất quán và hệ quả thực tế; nó kéo sự chú ý của bạn về năng lực và bối cảnh "
-            f"đang vận hành."
-        )
+        variants = [
+            f"Vì sao lá **{card_title}** xuất hiện cho {target}: lá này soi vào **{archetype}**, đúng chỗ bạn cần nhìn thẳng thay vì đoán mò.",
+            f"Lý do lá **{card_title} ({orientation})** rơi vào {target}: nó kéo trọng tâm sang **{archetype}** để cảnh báo điểm dễ lệch pha.",
+            f"Góc nối với {target}: **{card_title}** đại diện cho **{archetype}**, nên nó xuất hiện như một phép thử cho cách bạn đọc tình huống.",
+        ]
+        return cls._pick_variant(variants, seed)
 
     @classmethod
     def build_smart_fallback(
         cls,
         card_title: str,
+        card_name: str,
         orientation: str,
         base_meaning: str,
         topic_label: str,
@@ -116,72 +169,115 @@ class ReadingEngine:
         subject = cls.extract_subject(q) if q else topic_label
         why_line = cls.why_card_for_question(
             card_title=card_title,
+            card_name=card_name,
             orientation=orientation,
             question=q,
             topic_label=topic_label,
             direct_question_mode=direct_question_mode,
         )
+        seed = f"{card_title}|{orientation}|{q}|{topic_label}"
 
         if not q:
-            return (
-                f"**Ý nghĩa ({orientation}):** {meaning_clean}.\n"
-                f"{why_line}\n"
-                f"Hành động: đối chiếu lá **{card_title}** với tình huống của bạn trong 7 ngày tới."
+            action = cls._pick_variant(
+                [
+                    f"Đối chiếu **{card_title}** với 1 việc lớn nhất trong 7 ngày tới.",
+                    f"Ghi lại 1 tín hiệu khớp với **{card_title}** trong hôm nay để kiểm chứng.",
+                ],
+                seed,
             )
+            return f"**Ý nghĩa ({orientation}):** {meaning_clean}.\n{why_line}\nHành động: {action}"
 
         q_type = cls.classify_question(q)
 
         if q_type == "yes_no_luck":
-            ans = (
-                f"**Chưa chắc chắn / cần giữ nhịp** cho *{subject}* — xu hướng nghiêng về **Có tín hiệu tích cực** nếu chuẩn bị đủ."
-                if orientation == "Xuôi"
-                else f"**Chưa nên kỳ vọng quá cao** cho *{subject}* — dễ gặp trắc trở hoặc lệch kỳ vọng."
+            if orientation == "Xuôi":
+                ans = cls._pick_variant(
+                    [
+                        f"Nghiêng về **có cửa sáng**, nhưng vẫn phụ thuộc cách giữ nhịp cho *{subject}*.",
+                        f"**Khả thi ở mức vừa**, cần đúng thời điểm và đủ chuẩn bị cho *{subject}*.",
+                    ],
+                    seed,
+                )
+            else:
+                ans = cls._pick_variant(
+                    [
+                        f"**Chưa nên đặt cược nhiều** cho *{subject}* — dễ hụt nhịp hoặc sai kỳ vọng.",
+                        f"Xu hướng **chưa thuận hẳn** cho *{subject}*, nên phòng hờ phương án dự phòng.",
+                    ],
+                    seed,
+                )
+            action = cls._pick_variant(
+                [
+                    "Rà lại 1 điều kiện bắt buộc nhất trước khi chốt.",
+                    "Giữ quy mô nhỏ ở bước đầu để giảm rủi ro.",
+                ],
+                seed + "|a",
             )
-            return (
-                f"{ans} ({card_title} - {orientation}: {meaning_clean}).\n"
-                f"{why_line}\n"
-                f"Hành động: kiểm tra lại yếu tố then chốt nhất trước khi đặt niềm tin."
-            )
+            return f"{ans} ({card_title} - {orientation}: {meaning_clean}).\n{why_line}\nHành động: {action}"
 
         if q_type == "should_do":
-            ans = (
-                f"**Nên làm**, nhưng theo từng bước nhỏ cho *{subject}*."
-                if orientation == "Xuôi"
-                else f"**Chưa nên chốt vội** với *{subject}* lúc này."
-            )
-            return (
-                f"{ans} ({card_title} - {orientation}: {meaning_clean}).\n"
-                f"{why_line}\n"
-                f"Hành động: lập 1 tiêu chí dừng/chốt rõ ràng trước khi quyết định."
-            )
+            if orientation == "Xuôi":
+                ans = cls._pick_variant(
+                    [
+                        f"**Nên làm**, nhưng chia nhỏ từng chặng cho *{subject}*.",
+                        f"Có thể **đi tiếp** với *{subject}*, miễn là có mốc kiểm soát rõ.",
+                    ],
+                    seed,
+                )
+            else:
+                ans = cls._pick_variant(
+                    [
+                        f"**Nên khựng lại** một nhịp với *{subject}* trước khi ký/chốt.",
+                        f"**Chưa vội chốt** *{subject}* lúc này vì còn điểm mù.",
+                    ],
+                    seed,
+                )
+            action = "Chốt 1 tiêu chí dừng hoặc 1 điều kiện đạt trước khi hành động."
+            return f"{ans} ({card_title} - {orientation}: {meaning_clean}).\n{why_line}\nHành động: {action}"
 
         if q_type == "who_winner":
-            ans = (
-                f"Không thể gọi tên chính xác một cái tên cho *{subject}*, nhưng lá bài nghiêng về "
-                f"**bên giữ được phong độ ổn định và ít mắc lỗi nhất** (nếu ngược thì là **bên dễ tự làm khó mình/bị tâm lý**)."
-            )
-            return (
-                f"{ans} ({card_title} - {orientation}: {meaning_clean}).\n"
-                f"{why_line}\n"
-                f"Hành động: so sánh sự ổn định, lịch thi đấu và khả năng xử lý tình huống của các bên."
-            )
+            if orientation == "Xuôi":
+                ans = cls._pick_variant(
+                    [
+                        f"Lá bài không gọi đích danh một cái tên cho *{subject}*, nhưng nghiêng về **bên giữ nhịp và kỷ luật tốt nhất**.",
+                        f"Với *{subject}*, ưu thế đang thuộc về **bên ít sai số và chuyển hóa cơ hội gọn nhất**.",
+                    ],
+                    seed,
+                )
+            else:
+                ans = cls._pick_variant(
+                    [
+                        f"Với *{subject}*, lá bài cảnh báo **bên dễ tự làm khó mình hoặc vỡ bài vì tâm lý** sẽ hụt hơi.",
+                        f"Chưa thể chốt tên cho *{subject}*, nhưng cục diện dễ đảo chiều nếu có đội **chủ quan/mất kiểm soát**.",
+                    ],
+                    seed,
+                )
+            action = "So sánh độ ổn định gần đây, khả năng thích ứng khi bị dẫn trước và lịch thi đấu."
+            return f"{ans} ({card_title} - {orientation}: {meaning_clean}).\n{why_line}\nHành động: {action}"
 
         if q_type == "when":
             ans = (
-                f"Chưa có mốc ngày cố định cho *{subject}*; thời điểm đẹp nhất là **khi mọi điều kiện đã rõ ràng, bớt tranh cãi**."
+                f"Chưa có ngày cố định cho *{subject}*; mốc đẹp nhất là khi các điều kiện đã rõ ràng."
                 if orientation == "Xuôi"
-                else f"Chưa phải lúc chín muồi cho *{subject}* — khả năng cao còn bị dời hoặc cần chỉnh lại."
+                else f"Chưa phải lúc chín muồi cho *{subject}* — khả năng cao còn dời hoặc đổi kế hoạch."
             )
             return (
                 f"{ans} ({card_title} - {orientation}: {meaning_clean}).\n"
                 f"{why_line}\n"
-                f"Hành động: theo dõi thêm 1–2 tín hiệu thực tế rồi mới ấn định lịch."
+                f"Hành động: đợi thêm 1–2 tín hiệu xác nhận rồi mới chốt lịch."
             )
 
+        ans = cls._pick_variant(
+            [
+                f"Trả lời thẳng cho *{q}*: trọng tâm nằm ở **{meaning_clean}**.",
+                f"Nhìn trực diện vào *{q}*, tín hiệu nổi bật nhất là **{meaning_clean}**.",
+            ],
+            seed,
+        )
         return (
-            f"Trả lời thẳng cho *{q}*: trọng tâm nằm ở **{meaning_clean}** ({card_title} - {orientation}).\n"
+            f"{ans} ({card_title} - {orientation}).\n"
             f"{why_line}\n"
-            f"Hành động: chọn 1 việc nhỏ nhất có thể làm ngay hôm nay để kiểm chứng."
+            f"Hành động: làm 1 bước nhỏ nhất có thể kiểm chứng ngay hôm nay."
         )
 
     def _get_cached(self, key: tuple[int, bool, bool, str, str]) -> str | None:
@@ -236,8 +332,8 @@ class ReadingEngine:
                 f"Lá bài: {card_title} ({orientation})\n"
                 f"Ý nghĩa gốc: {base_meaning}\n\n"
                 "Yêu cầu:\n"
-                "1. Câu đầu tiên trả lời thẳng vào câu hỏi (Có / Chưa / Nên cân nhắc / Xu hướng chính).\n"
-                "2. Nêu rõ vì sao lá bài này xuất hiện cho câu hỏi đó (liên hệ biểu tượng/chiều bài với bối cảnh).\n"
+                "1. Câu đầu tiên trả lời thẳng vào câu hỏi (không dùng mẫu sáo rỗng).\n"
+                "2. Nêu rõ vì sao lá bài này xuất hiện cho câu hỏi đó dựa trên biểu tượng của lá.\n"
                 "3. Kết thúc bằng 1 hành động cụ thể."
             )
             try:
@@ -259,6 +355,7 @@ class ReadingEngine:
 
         return self.build_smart_fallback(
             card_title=card_title,
+            card_name=card.name,
             orientation=orientation,
             base_meaning=base_meaning,
             topic_label=topic_label,
