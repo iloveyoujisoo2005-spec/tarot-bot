@@ -7,6 +7,7 @@ from http.server import BaseHTTPRequestHandler, HTTPServer
 import discord
 from discord.ext import commands
 from google import genai
+from google.genai import types
 
 # --- Health check cho Render Free ---
 class HealthHandler(BaseHTTPRequestHandler):
@@ -29,22 +30,29 @@ with open("deck.json", "r", encoding="utf-8") as f:
 GEMINI_KEY = (os.environ.get("GEMINI_API_KEY") or "").strip()
 ai_client = genai.Client(api_key=GEMINI_KEY) if GEMINI_KEY else None
 
-async def generate_tarot_reply(question: str | None, card: dict) -> str:
+BESTIE_SYSTEM_INSTRUCTION = (
+    "Bạn là bạn thân xem Tarot trên Discord, nói chuyện tự nhiên, ấm áp, lầy nhẹ "
+    "như hai đứa ngồi trà đá tán chuyện. Xưng 'mình' và gọi người chơi đúng tên hiển thị. "
+    "Tuyệt đối không đọc lại định nghĩa kiểu từ điển, không mở đầu sáo rỗng, không lên lớp. "
+    "Phản ứng thẳng vào câu hỏi trước, nối lá bài vào tâm trạng/chuyện của người chơi, "
+    "nếu hỏi kết quả giải đấu/tương lai thì trêu nhẹ và nhắc khéo chỉ để giải trí, "
+    "cuối cùng hỏi lại 1 câu ngắn để rủ rê tán tiếp."
+)
+
+async def generate_tarot_reply(question: str | None, card: dict, user_name: str = "bạn") -> str:
     q_text = (question or "vận trình hôm nay").strip()
     if not ai_client:
-        return f"AI lỗi (thiếu GEMINI_API_KEY). Đọc tạm: {card['meaning']}"
+        return (
+            f"Ê {user_name}, chưa đọc được GEMINI_API_KEY nên tạm đọc lá nè: {card['meaning']} — "
+            "bạn check lại biến môi trường trên Render rồi restart giúp mình nhé."
+        )
 
     prompt = (
-        "Bạn là một người xem Tarot trên Discord nói chuyện tự nhiên như bạn thân, "
-        "có duyên, hơi lầy nhẹ, KHÔNG văn mẫu sáo rỗng, KHÔNG liệt kê kiểu từ điển.\n"
-        f"Người chơi hỏi: \"{q_text}\"\n"
-        f"Lá bài vừa mở: {card['name']} ({card['orientation']})\n"
-        f"Gợi ý nghĩa: {card['meaning']}\n\n"
-        "Yêu cầu:\n"
-        "- Trả lời 3-5 câu tiếng Việt tự nhiên, phản ứng thẳng vào câu hỏi trước rồi mới cài lá bài.\n"
-        "- Nếu hỏi kiểu ai vô địch/thắng giải, hãy trêu/cà khịa nhẹ kiểu 'bài không chốt tên đội nhưng vibe là...', "
-        "nhắc khéo đây chỉ là trải bài giải trí.\n"
-        "- Đừng lặp lại nguyên văn câu 'Ý nghĩa gốc'."
+        f"Tên người chơi: {user_name}\n"
+        f"Câu hỏi: \"{q_text}\"\n"
+        f"Lá bài mở ra: {card['name']} ({card['orientation']})\n"
+        f"Gợi ý vibe ngầm: {card['meaning']}\n\n"
+        "Viết 3-5 câu tiếng Việt thật tự nhiên, thân thiết, kết thúc bằng 1 câu hỏi ngắn."
     )
 
     last_err = "unknown"
@@ -54,6 +62,10 @@ async def generate_tarot_reply(question: str | None, card: dict) -> str:
                 ai_client.models.generate_content,
                 model=model_name,
                 contents=prompt,
+                config=types.GenerateContentConfig(
+                    system_instruction=BESTIE_SYSTEM_INSTRUCTION,
+                    temperature=0.9,
+                ),
             )
             text = (res.text or "").strip()
             if text:
@@ -64,7 +76,10 @@ async def generate_tarot_reply(question: str | None, card: dict) -> str:
             print(f"[GEMINI ERR - {model_name}]: {err_msg}")
             last_err = f"{model_name}: {err_msg}"
 
-    return f"AI lỗi ({last_err[:160]}). Đọc tạm: {card['meaning']}"
+    return (
+        f"Ê {user_name}, gọi Gemini bị lỗi ({last_err[:150]}). "
+        f"Tạm đọc nè: {card['meaning']} — rảnh kể mình nghe chuyện này đi."
+    )
 
 # --- Discord Bot ---
 intents = discord.Intents.default()
@@ -84,6 +99,37 @@ def draw_pick_pool(k: int = 3):
         })
     return pool
 
+def build_pick_embed(user_name: str, question: str | None) -> discord.Embed:
+    desc = f"**Câu hỏi:** {question[:200]}\n\n" if question else ""
+    desc += f"Chọn **1 trong 3 lá** đi {user_name} (hết hạn sau 2 phút)."
+    return discord.Embed(
+        title=f"🔮 Trải bài cho {user_name}",
+        description=desc,
+        color=0x7B2CBF,
+    )
+
+class AfterRevealView(discord.ui.View):
+    def __init__(self, author_id: int, question: str | None = None):
+        super().__init__(timeout=180)
+        self.author_id = author_id
+        self.question = question
+
+    @discord.ui.button(label="🔄 Bốc kèo khác", style=discord.ButtonStyle.secondary)
+    async def redraw(self, interaction: discord.Interaction, button: discord.ui.Button):
+        if interaction.user.id != self.author_id:
+            await interaction.response.send_message(
+                "Kèo này của người khác, gõ `!tarot` để tự mở nhé!",
+                ephemeral=True,
+            )
+            return
+
+        pool = draw_pick_pool(3)
+        user_name = interaction.user.display_name
+        embed = build_pick_embed(user_name, self.question)
+        view = PickThreeView(self.author_id, pool, question=self.question)
+        await interaction.response.edit_message(embed=embed, view=view)
+        self.stop()
+
 class PickThreeView(discord.ui.View):
     def __init__(self, author_id: int, pool: list, question: str | None = None):
         super().__init__(timeout=120)
@@ -101,7 +147,8 @@ class PickThreeView(discord.ui.View):
 
         await interaction.response.defer()
         chosen = self.pool[index]
-        reading = await generate_tarot_reply(self.question, chosen)
+        user_name = interaction.user.display_name
+        reading = await generate_tarot_reply(self.question, chosen, user_name=user_name)
 
         others = [
             f"Lá {i+1}: {c['name']} ({c['orientation']})"
@@ -117,11 +164,14 @@ class PickThreeView(discord.ui.View):
         lines.append("*Lá còn lại:* " + " • ".join(others))
 
         embed = discord.Embed(
-            title=f"🔮 {interaction.user.display_name} mở bài",
+            title=f"🔮 {user_name} mở bài",
             description="\n\n".join(lines),
             color=0x9D4EDD,
         )
-        await interaction.edit_original_response(embed=embed, view=None)
+        await interaction.edit_original_response(
+            embed=embed,
+            view=AfterRevealView(self.author_id, question=self.question),
+        )
         self.stop()
 
     @discord.ui.button(label="🃏 Lá 1", style=discord.ButtonStyle.primary)
@@ -139,13 +189,8 @@ class PickThreeView(discord.ui.View):
 @bot.command(name="tarot")
 async def tarot(ctx, *, question: str | None = None):
     pool = draw_pick_pool(3)
-    desc = f"**Câu hỏi:** {question[:200]}\n\n" if question else ""
-    desc += "Chọn **1 trong 3 lá** bên dưới (2 phút)."
-    embed = discord.Embed(
-        title=f"🔮 Trải bài cho {ctx.author.display_name}",
-        description=desc,
-        color=0x7B2CBF,
-    )
+    user_name = ctx.author.display_name
+    embed = build_pick_embed(user_name, question)
     await ctx.send(embed=embed, view=PickThreeView(ctx.author.id, pool, question))
 
 @bot.event
@@ -156,12 +201,13 @@ async def on_message(message):
     mentioned = bot.user in message.mentions if bot.user else False
     if not message.content.startswith("!") and (mentioned or "tarot" in lower):
         pool = draw_pick_pool(3)
-        embed = discord.Embed(
-            title=f"🔮 Trải bài cho {message.author.display_name}",
-            description=f"**Câu hỏi:** {message.content[:200]}\n\nChọn **1 trong 3 lá** bên dưới (2 phút).",
-            color=0x7B2CBF,
+        user_name = message.author.display_name
+        embed = build_pick_embed(user_name, message.content)
+        await message.reply(
+            embed=embed,
+            view=PickThreeView(message.author.id, pool, message.content),
+            mention_author=False,
         )
-        await message.reply(embed=embed, view=PickThreeView(message.author.id, pool, message.content), mention_author=False)
         return
     await bot.process_commands(message)
 
