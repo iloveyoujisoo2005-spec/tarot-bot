@@ -17,6 +17,8 @@ try:
 except ImportError:  # pragma: no cover
     genai = None
 
+from reading_engine import ReadingEngine
+
 DECK_PATH = "deck.json"
 CARDS_DIR = "cards"
 DISCORD_TOKEN = os.getenv("DISCORD_TOKEN", "").strip()
@@ -128,6 +130,14 @@ elif not GEMINI_API_KEY:
 else:
     print("INFO: Đã khởi tạo gemini_client.")
 
+reading_engine = ReadingEngine(
+    gemini_client=gemini_client,
+    model="gemini-2.5-flash",
+    timeout_seconds=15.0,
+    max_concurrency=4,
+    cache_ttl_seconds=300.0,
+)
+
 
 def start_health_server() -> None:
     class HealthHandler(BaseHTTPRequestHandler):
@@ -147,110 +157,6 @@ def start_health_server() -> None:
 
     thread = threading.Thread(target=_serve, daemon=True)
     thread.start()
-
-
-def _build_smart_fallback(
-    card_title: str,
-    orientation: str,
-    base_meaning: str,
-    topic_label: str,
-    question: str,
-    direct_question_mode: bool,
-) -> str:
-    q = question.strip()
-    q_low = q.lower()
-    meaning_clean = base_meaning.rstrip(". ")
-
-    if not q:
-        return (
-            f"**Ý nghĩa ({orientation}):** {meaning_clean}.\n"
-            f"Gợi ý áp dụng cho **{topic_label}**: đối chiếu lá **{card_title}** với tình huống "
-            f"của bạn trong 7 ngày tới."
-        )
-
-    if any(
-        k in q_low
-        for k in (
-            "có không",
-            "có nên",
-            "được không",
-            "thành công không",
-            "may mắn không",
-            "đỗ không",
-            "qua không",
-        )
-    ):
-        if orientation == "Xuôi":
-            verdict = "Xu hướng nghiêng về **Có / Khả thi**, nhưng cần giữ nhịp."
-        else:
-            verdict = "Xu hướng nghiêng về **Chưa nên vội / Cần cân nhắc thêm**."
-        return (
-            f"{verdict} Với câu hỏi *\"{q}\"*, lá **{card_title} ({orientation})** cho thấy: "
-            f"{meaning_clean}. Nên kiểm tra lại điều kiện thực tế trước khi chốt."
-        )
-
-    if any(
-        k in q_low
-        for k in ("khi nào", "bao giờ", "ai sẽ", "đội nào", "bên nào", "chọn gì", "nên chọn")
-    ):
-        note = (
-            "Tarot không chốt cứng tên người/đội hay mốc giờ cố định, nhưng "
-            if direct_question_mode
-            else ""
-        )
-        return (
-            f"{note}qua lá **{card_title} ({orientation})**, trọng tâm nằm ở: {meaning_clean}. "
-            f"Hãy ưu tiên yếu tố nào đang có tín hiệu rõ và ít rủi ro nhất ở thời điểm hiện tại."
-        )
-
-    return (
-        f"Trả lời trực tiếp cho *\"{q}\"*: lá **{card_title} ({orientation})** phản ánh "
-        f"{meaning_clean}. Hành động nên làm ngay là chốt 1 bước nhỏ phù hợp với bối cảnh hiện tại."
-    )
-
-
-async def generate_reading_text(
-    card: TarotCard,
-    is_reversed: bool,
-    topic_label: str,
-    question: str,
-    direct_question_mode: bool = False,
-) -> str:
-    orientation = "Ngược" if is_reversed else "Xuôi"
-    base_meaning = card.reversed if is_reversed else card.upright
-    q_display = question.strip()
-    card_title = f"{card.vi_name} ({card.name})" if card.vi_name != card.name else card.name
-
-    if gemini_client is not None and q_display:
-        prompt = (
-            "Bạn là người giải Tarot thẳng thắn, thực tế, không lan man.\n"
-            f"Chế độ: {'Trả lời trực tiếp câu hỏi' if direct_question_mode else f'Chủ đề {topic_label}'}\n"
-            f"Câu hỏi: {q_display}\n"
-            f"Lá bài: {card_title} ({orientation})\n"
-            f"Ý nghĩa gốc: {base_meaning}\n\n"
-            "Yêu cầu:\n"
-            "1. Câu đầu tiên trả lời thẳng vào câu hỏi (Có / Chưa / Nên cân nhắc / Xu hướng chính).\n"
-            "2. 2-3 câu tiếp theo giải thích vì sao lá bài này khớp với câu hỏi.\n"
-            "3. Kết thúc bằng 1 hành động cụ thể."
-        )
-        try:
-            resp = await gemini_client.aio.models.generate_content(
-                model="gemini-2.5-flash",
-                contents=prompt,
-            )
-            if getattr(resp, "text", None) and resp.text.strip():
-                return resp.text.strip()
-        except Exception as exc:
-            print(f"Gemini fallback ({type(exc).__name__}): {exc}")
-
-    return _build_smart_fallback(
-        card_title=card_title,
-        orientation=orientation,
-        base_meaning=base_meaning,
-        topic_label=topic_label,
-        question=q_display,
-        direct_question_mode=direct_question_mode,
-    )
 
 
 class QuestionModal(discord.ui.Modal, title="Đặt câu hỏi cho lượt Tarot"):
@@ -366,7 +272,7 @@ class PickCardView(discord.ui.View):
             )
             await interaction.followup.send(embed=embed)
 
-        reading = await generate_reading_text(
+        reading = await reading_engine.generate_reading_text(
             card,
             is_reversed,
             topic_label,
