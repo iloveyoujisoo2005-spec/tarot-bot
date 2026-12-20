@@ -14,7 +14,7 @@ class HealthHandler(BaseHTTPRequestHandler):
         self.wfile.write(b"Tarot Bot is running!")
 
     def log_message(self, format, *args):
-        return  # Tắt log HTTP cho gọn
+        return
 
 def run_health_server():
     port = int(os.environ.get("PORT", 10000))
@@ -30,25 +30,90 @@ intents.message_content = True
 
 bot = commands.Bot(command_prefix="!", intents=intents)
 
-def draw_cards(count: int = 1):
-    count = max(1, min(count, 5))
-    drawn = random.sample(DECK, k=min(count, len(DECK)))
-    lines = []
-    for i, card in enumerate(drawn, start=1):
+def draw_pick_pool(k: int = 3):
+    picked = random.sample(DECK, k=min(k, len(DECK)))
+    pool = []
+    for card in picked:
         is_reversed = random.choice([False, True])
-        orientation = "Ngược (Reversed)" if is_reversed else "Xuôi (Upright)"
-        meaning = card["reversed"] if is_reversed else card["upright"]
-        lines.append(f"**{i}. {card['name']}** — *{orientation}*\n{meaning}")
-    return "\n\n".join(lines)
+        pool.append({
+            "name": card["name"],
+            "is_reversed": is_reversed,
+            "orientation": "Ngược (Reversed)" if is_reversed else "Xuôi (Upright)",
+            "meaning": card["reversed"] if is_reversed else card["upright"],
+        })
+    return pool
+
+class PickThreeView(discord.ui.View):
+    def __init__(self, author_id: int, pool: list, question: str | None = None):
+        super().__init__(timeout=120)
+        self.author_id = author_id
+        self.pool = pool
+        self.question = question
+
+    async def _reveal(self, interaction: discord.Interaction, index: int):
+        if interaction.user.id != self.author_id:
+            await interaction.response.send_message(
+                "Trải bài này của người khác, bạn hãy gõ `!tarot` để tự chọn nhé!",
+                ephemeral=True,
+            )
+            return
+
+        chosen = self.pool[index]
+        for child in self.children:
+            child.disabled = True
+
+        others = []
+        for i, c in enumerate(self.pool):
+            if i != index:
+                others.append(f"Lá {i+1}: **{c['name']}** ({'Ngược' if c['is_reversed'] else 'Xuôi'})")
+
+        desc_parts = []
+        if self.question:
+            desc_parts.append(f"*Câu hỏi:* {self.question[:200]}")
+        desc_parts.append(
+            f"Bạn đã chọn **Lá {index+1}: {chosen['name']}** — *{chosen['orientation']}*\n"
+            f"{chosen['meaning']}"
+        )
+        desc_parts.append("2 lá còn lại: " + " | ".join(others))
+
+        embed = discord.Embed(
+            title=f"🔮 Kết quả chọn bài của {interaction.user.display_name}",
+            description="\n\n".join(desc_parts),
+            color=0x9D4EDD,
+        )
+        await interaction.response.edit_message(embed=embed, view=self)
+        self.stop()
+
+    @discord.ui.button(label="🃏 Lá 1", style=discord.ButtonStyle.primary)
+    async def pick_1(self, interaction: discord.Interaction, button: discord.ui.Button):
+        await self._reveal(interaction, 0)
+
+    @discord.ui.button(label="🃏 Lá 2", style=discord.ButtonStyle.primary)
+    async def pick_2(self, interaction: discord.Interaction, button: discord.ui.Button):
+        await self._reveal(interaction, 1)
+
+    @discord.ui.button(label="🃏 Lá 3", style=discord.ButtonStyle.primary)
+    async def pick_3(self, interaction: discord.Interaction, button: discord.ui.Button):
+        await self._reveal(interaction, 2)
+
+    async def on_timeout(self):
+        for child in self.children:
+            child.disabled = True
 
 @bot.command(name="tarot")
-async def tarot(ctx, count: int = 1):
+async def tarot(ctx, *, question: str | None = None):
+    pool = draw_pick_pool(3)
+    desc = "Hãy bấm chọn **1 trong 3 lá úp** bên dưới (hết hạn sau 2 phút)."
+    if question:
+        desc = f"*Câu hỏi:* {question[:200]}\n\n" + desc
+
     embed = discord.Embed(
-        title="🔮 Trải bài Tarot",
-        description=draw_cards(count),
+        title=f"🔮 Chọn 1 trong 3 lá cho {ctx.author.display_name}",
+        description=desc,
         color=0x7B2CBF,
     )
-    await ctx.send(embed=embed)
+    view = PickThreeView(ctx.author.id, pool, question=question)
+    await ctx.send(embed=embed, view=view)
 
 @bot.event
 async def on_message(message):
@@ -59,24 +124,22 @@ async def on_message(message):
     mentioned = bot.user in message.mentions if bot.user else False
 
     if not message.content.startswith("!") and (mentioned or "tarot" in content_lower):
-        count = 3 if any(k in content_lower for k in ["3 lá", "ba lá", "tương lai", "vô địch"]) else 1
+        pool = draw_pick_pool(3)
         embed = discord.Embed(
-            title=f"🔮 Quẻ giải trí cho {message.author.display_name}",
+            title=f"🔮 Chọn 1 trong 3 lá cho {message.author.display_name}",
             description=(
                 f"*Câu hỏi:* {message.content[:200]}\n\n"
-                f"{draw_cards(count)}\n\n"
-                f"*Lưu ý: Tarot chỉ mang tính giải trí/ẩn dụ, không dự đoán chính xác kết quả.*"
+                "Hãy bấm chọn **1 trong 3 lá úp** bên dưới (hết hạn sau 2 phút)."
             ),
             color=0x7B2CBF,
         )
-        await message.reply(embed=embed, mention_author=False)
+        view = PickThreeView(message.author.id, pool, question=message.content)
+        await message.reply(embed=embed, view=view, mention_author=False)
         return
 
     await bot.process_commands(message)
 
 if __name__ == "__main__":
-    # Chạy HTTP server ở luồng phụ để Render không báo lỗi port
     threading.Thread(target=run_health_server, daemon=True).start()
-
     token = os.environ["DISCORD_TOKEN"]
     bot.run(token)
