@@ -1,3 +1,4 @@
+import asyncio
 import json
 import os
 import random
@@ -120,6 +121,13 @@ def load_deck(path: str = DECK_PATH) -> list[TarotCard]:
 DECK: list[TarotCard] = load_deck()
 gemini_client = genai.Client(api_key=GEMINI_API_KEY) if (genai and GEMINI_API_KEY) else None
 
+if genai is None:
+    print("WARN: Chưa cài google-genai (genai is None).")
+elif not GEMINI_API_KEY:
+    print("WARN: Thiếu GEMINI_API_KEY.")
+else:
+    print("INFO: Đã khởi tạo gemini_client.")
+
 
 def start_health_server() -> None:
     class HealthHandler(BaseHTTPRequestHandler):
@@ -141,7 +149,7 @@ def start_health_server() -> None:
     thread.start()
 
 
-def generate_reading_text(
+async def generate_reading_text(
     card: TarotCard,
     is_reversed: bool,
     topic_label: str,
@@ -175,19 +183,19 @@ def generate_reading_text(
                 "kết thúc bằng 1 lời khuyên hành động nhỏ."
             )
         try:
-            resp = gemini_client.models.generate_content(
+            resp = await gemini_client.aio.models.generate_content(
                 model="gemini-2.5-flash",
                 contents=prompt,
             )
-            if resp.text and resp.text.strip():
+            if getattr(resp, "text", None) and resp.text.strip():
                 return resp.text.strip()
         except Exception as exc:
-            print(f"Gemini fallback: {exc}")
+            print(f"Gemini fallback ({type(exc).__name__}): {exc}")
 
     if direct_question_mode:
         return (
             f"Trả lời cho câu hỏi *\"{q_display}\"* qua lá **{card_title} ({orientation})**: "
-            f"{base_meaning}. Gợi ý: cân nhắc kỹ bối cảnh hiện tại trước khi chốt quyết định."
+            f"{base_meaning}. (Đang dùng chế độ dự phòng do chưa nhận phản hồi từ Gemini.)"
         )
 
     return (
@@ -310,7 +318,7 @@ class PickCardView(discord.ui.View):
             )
             await interaction.followup.send(embed=embed)
 
-        reading = generate_reading_text(
+        reading = await generate_reading_text(
             card,
             is_reversed,
             topic_label,
