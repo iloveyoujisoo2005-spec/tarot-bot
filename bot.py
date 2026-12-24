@@ -5,6 +5,8 @@ import random
 import re
 import threading
 import unicodedata
+import urllib.error
+import urllib.request
 from dataclasses import dataclass
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from typing import Any
@@ -22,8 +24,10 @@ from reading_engine import ReadingEngine
 DECK_PATH = "deck.json"
 CARDS_DIR = "cards"
 DISCORD_TOKEN = os.getenv("DISCORD_TOKEN", "").strip()
+GROQ_API_KEY = os.getenv("GROQ_API_KEY", "").strip()
+GROQ_MODEL = os.getenv("GROQ_MODEL", "openai/gpt-oss-120b").strip() or "openai/gpt-oss-120b"
 GEMINI_API_KEY = os.getenv("GEMINI_API_KEY", "").strip()
-GEMINI_MODEL = os.getenv("GEMINI_MODEL", "gemini-3.5-flash-lite").strip() or "gemini-3.5-flash-lite"
+GEMINI_MODEL = os.getenv("GEMINI_MODEL", "gemini-2.5-flash").strip() or "gemini-2.5-flash"
 PORT = int(os.getenv("PORT", "10000"))
 
 TOPICS = {
@@ -121,15 +125,110 @@ def load_deck(path: str = DECK_PATH) -> list[TarotCard]:
     return deck
 
 
+def _call_groq_sync(prompt: str) -> str:
+    payload = {
+        "model": GROQ_MODEL,
+        "messages": [
+            {
+                "role": "system",
+                "content": (
+                    "Bạn là người giải bài Tarot bằng tiếng Việt. "
+                    "Trả lời tự nhiên, tinh tế, ngắn gọn, bám sát lá bài, chiều xuôi/ngược và câu hỏi của người dùng."
+                ),
+            },
+            {"role": "user", "content": prompt},
+        ],
+        "temperature": 0.8,
+        "max_tokens": 500,
+    }
+    req = urllib.request.Request(
+        "https://api.groq.com/openai/v1/chat/completions",
+        data=json.dumps(payload).encode("utf-8"),
+        headers={
+            "Authorization": f"Bearer {GROQ_API_KEY}",
+            "Content-Type": "application/json",
+            "User-Agent": "ChiChiiTarotBot/1.0",
+        },
+        method="POST",
+    )
+    try:
+        with urllib.request.urlopen(req, timeout=20) as resp:
+            data = json.loads(resp.read().decode("utf-8"))
+    except urllib.error.HTTPError as exc:
+        body = exc.read().decode("utf-8", errors="replace")
+        raise RuntimeError(f"Groq HTTP {exc.code}: {body}") from exc
+
+    choices = data.get("choices") or []
+    if not choices:
+        raise RuntimeError("Groq trả về choices rỗng.")
+    content = (choices[0].get("message") or {}).get("content", "").strip()
+    if not content:
+        raise RuntimeError("Groq trả về nội dung rỗng.")
+    return content
+
+
+async def generate_tarot_reading(
+    card: TarotCard,
+    is_reversed: bool,
+    topic_label: str,
+    question: str,
+    direct_question_mode: bool,
+) -> str:
+    orientation = "Ngược" if is_reversed else "Xuôi"
+    card_title = f"{card.vi_name} ({card.name})" if card.vi_name != card.name else card.name
+    base_meaning = card.reversed if is_reversed else card.upright
+
+    prompt = (
+        f"Lá bài: {card_title} — {orientation}\n"
+        f"Chủ đề: {topic_label}\n"
+        f"Ý nghĩa nền tảng: {base_meaning or 'Không có'}\n"
+        f"Câu hỏi: {question if (direct_question_mode and question) else 'Thông điệp tự do hôm nay'}\n"
+        "Hãy giải nghĩa ngắn gọn, có liên hệ trực tiếp tới câu hỏi (nếu có) và gợi ý hành động thực tế."
+    )
+
+    if GROQ_API_KEY:
+        try:
+            return await asyncio.to_thread(_call_groq_sync, prompt)
+        except Exception as exc:
+            print(f"Groq error ({type(exc).__name__}): {exc!r}", flush=True)
+
+    if gemini_client is not None:
+        try:
+            return await reading_engine.generate_reading_text(
+                card,
+                is_reversed,
+                topic_label,
+                question,
+                direct_question_mode=direct_question_mode,
+            )
+        except Exception as exc:
+            print(f"Gemini fallback ({type(exc).__name__}): {exc!r}", flush=True)
+
+    return reading_engine.build_smart_fallback(
+        card_title=card_title,
+        card_name=card.name,
+        orientation=orientation,
+        base_meaning=base_meaning,
+        topic_label=topic_label,
+        question=question,
+        direct_question_mode=direct_question_mode,
+    )
+
+
 DECK: list[TarotCard] = load_deck()
 gemini_client = genai.Client(api_key=GEMINI_API_KEY) if (genai and GEMINI_API_KEY) else None
+
+if GROQ_API_KEY:
+    print(f"INFO: Sẽ ưu tiên Groq (model={GROQ_MODEL}).", flush=True)
+else:
+    print("WARN: Thiếu GROQ_API_KEY.", flush=True)
 
 if genai is None:
     print("WARN: Chưa cài google-genai (genai is None).", flush=True)
 elif not GEMINI_API_KEY:
     print("WARN: Thiếu GEMINI_API_KEY.", flush=True)
 else:
-    print(f"INFO: Đã khởi tạo gemini_client (model={GEMINI_MODEL}).", flush=True)
+    print(f"INFO: Đã khởi tạo gemini_client fallback (model={GEMINI_MODEL}).", flush=True)
 
 reading_engine = ReadingEngine(
     gemini_client=gemini_client,
@@ -182,7 +281,6 @@ class PickCardView(discord.ui.View):
         self.direct_question_mode = direct_question_mode
         self.picked = False
 
-        # Tạo động các nút Lá 1..N (3 lá khi có câu hỏi, 6 lá khi mở thông điệp tự do)
         for slot in range(len(self.drawn)):
             button = discord.ui.Button(
                 label=f"Lá {slot + 1}",
@@ -243,26 +341,13 @@ class PickCardView(discord.ui.View):
             )
             await interaction.followup.send(embed=embed)
 
-        try:
-            reading = await reading_engine.generate_reading_text(
-                card,
-                is_reversed,
-                topic_label,
-                self.question,
-                direct_question_mode=self.direct_question_mode,
-            )
-        except Exception as exc:
-            print(f"Reading error ({type(exc).__name__}): {exc!r}", flush=True)
-            base_meaning = card.reversed if is_reversed else card.upright
-            reading = reading_engine.build_smart_fallback(
-                card_title=card_title,
-                card_name=card.name,
-                orientation=orientation,
-                base_meaning=base_meaning,
-                topic_label=topic_label,
-                question=self.question,
-                direct_question_mode=self.direct_question_mode,
-            )
+        reading = await generate_tarot_reading(
+            card=card,
+            is_reversed=is_reversed,
+            topic_label=topic_label,
+            question=self.question,
+            direct_question_mode=self.direct_question_mode,
+        )
 
         q_part = f"**Câu hỏi:** {self.question}\n" if self.question else ""
         await interaction.followup.send(
@@ -271,12 +356,6 @@ class PickCardView(discord.ui.View):
 
 
 def parse_tarot_message(content: str) -> tuple[str, str] | None:
-    """
-    Trả về:
-      - ("free", "") nếu người dùng chỉ gõ "tarot"
-      - ("question", "<câu hỏi>") nếu người dùng gõ "tarot <câu hỏi>" hoặc "tarot hỏi <câu hỏi>"
-      - None nếu không phải lệnh tarot
-    """
     text = content.strip()
     lower = text.lower()
     if lower == "tarot":
